@@ -302,7 +302,7 @@ let TODAY=ymd(new Date());
 let token=ls.get("d_tok",""),urlId=ls.get("d_url","");
 let extra=DEMO?[]:ls.get("d_extra",[]),fitDay=null,fitEdit=false;
 let tasks=DEMO?[]:ls.get("d_tasks",[]),queue=DEMO?[]:ls.get("d_q",[]);
-let view=ls.get("d_view","today"),catF="all",weekOff=0,showDone={};
+let view=ls.get("d_view","today");if(view==="fit")view="today";let catF="all",weekOff=0,showDone={};
 let reorder=false;
 let st={s:"",t:""},lastSync=0,editId=null,draft=null,undoFn=null;
 
@@ -370,7 +370,7 @@ async function sync(){
     queue=queue.slice(sent.length);
     const raw=Array.isArray(r.tasks)?r.tasks.filter(t=>t&&typeof t.id==="string"):[];
     for(const o of queue)applyOp(raw,o);
-    tasks=raw.filter(t=>!t.kind).map(clean);extra=raw.filter(t=>t.kind==="plan"||t.kind==="wlog");lastSync=Date.now();persist();
+    tasks=raw.filter(t=>!t.kind).map(clean);extra=raw.filter(t=>t.kind==="plan"||t.kind==="wlog"||t.kind==="coach");lastSync=Date.now();persist();
     setStatus("ok",queue.length?"กำลังซิงก์…":"ข้อมูลตรงกันทุกเครื่อง");
   }catch(e){
     if(String(e&&e.message)==="auth")setStatus("err","รหัสเชื่อมแอปไม่ถูกต้อง วางลิงก์ติดตั้งใหม่อีกครั้ง");
@@ -508,7 +508,7 @@ function row(t,s,opts){
 }
 function dayView(s){
   const {list,late}=dayItems(s);
-  const fsd=fitStat(s);let fc=fsd.n&&catF==="all"?`<button class="fitcard" data-view="fit" data-fd="${parse(s).getDay()}">${IC.fit}<span><b>ออกกำลังกาย ${fsd.n} ท่า</b><small>${fsd.k?`เล่นไปแล้ว ${fsd.k} จาก ${fsd.n} ท่า`:"กดเพื่อดูท่าที่ต้องเล่น"}</small></span><span class="wbar"><i style="width:${fsd.k/fsd.n*100}%"></i></span></button>`:"";
+  let fc=coachCard(s);
   const open=list.filter(t=>!isDone(t,s)).sort(cmp),done=list.filter(t=>isDone(t,s)).sort(cmp);
   let h=fc;
   if(late.length)h+=`<div class="grp late">ค้างจากวันก่อน · ${late.length}</div><div class="list">${late.sort(cmp).map(t=>row(t,s,{late:true})).join("")}</div>`;
@@ -544,8 +544,27 @@ function weekView(){
     (reps.length?`<div class="grp">งานประจำ · ${reps.length}</div><div class="list">${reps.map(t=>row(t,null,{noCk:true})).join("")}</div>`:"")+
     (later.length?`<div class="grp">นัดล่วงหน้า · ${later.length}</div><div class="list">${later.map(t=>row(t,t.date,{showDate:true})).join("")}</div>`:"");
 }
+/* ---------- การ์ดโค้ชออกกำลังกาย (อ่านจากเอกสาร kind:"coach" ที่ซิงก์มา) ---------- */
+function coachInfo(s){
+  const st=extra.find(x=>x.id==="c-settings"),sum=extra.find(x=>x.id==="c-sum");
+  if(!st||!st.v||!st.v.onboarded)return null;
+  const v=sum&&sum.v||{},d=v.days&&v.days[s]||null,day=extra.find(x=>x.id==="c-day-"+s)||{};
+  const meals=Array.isArray(day.meals)?day.meals:[];
+  const p=Math.round(meals.reduce((a,m)=>a+(Array.isArray(m.p)?+m.p[0]||0:0),0)),k=Math.round(meals.reduce((a,m)=>a+(Array.isArray(m.kcal)?((+m.kcal[0]||0)+(+m.kcal[1]||0))/2:0),0));
+  const done=day.done&&Object.keys(day.done).length>0;
+  const ses=d?(d.s||"วันพัก"):(v.mode==="rotation"?"ทำ session ถัดไป":"เปิดดูแผน");
+  return {d,p,k,done,ses};
+}
+function coachCard(s){
+  if(catF!=="all"||(s!==TODAY&&s!==addDays(TODAY,1)))return "";
+  const c=coachInfo(s);
+  if(!c)return s===TODAY?`<button class="fitcard" data-view="fit">${IC.fit}<span><b>โค้ชออกกำลังกาย</b><small>ตั้งค่าครั้งแรก — ใช้เวลาประมาณ 1 นาที</small></span></button>`:"";
+  const pt=c.d?c.d.p:160,kt=c.d?c.d.k:0;
+  if(s===TODAY)return `<button class="fitcard" data-view="fit">${IC.fit}<span><b>${c.done?"✓ "+esc(c.ses)+" เสร็จแล้ว":"วันนี้: "+esc(c.ses)}</b><small>โปรตีน ${c.p}/${pt} g · ${c.k.toLocaleString("th-TH")}${kt?" / "+kt.toLocaleString("th-TH"):""} kcal</small></span><span class="wbar"><i style="width:${Math.min(100,c.p/pt*100)}%"></i></span></button>`;
+  return `<button class="fitcard" data-view="fit">${IC.fit}<span><b>พรุ่งนี้: ${esc(c.ses)}</b><small>${kt?"กิน "+kt.toLocaleString("th-TH")+" kcal · ":""}โปรตีน ${pt} g · เดิน ${c.d?c.d.m.toLocaleString("th-TH"):"7,000"} ก้าว</small></span></button>`;
+}
 function navHtml(cls){
-  const fs=fitStat(TODAY);const c={fit:fs.n-fs.k,today:counts(TODAY).left,tom:counts(addDays(TODAY,1)).left,inbox:inbox().length};
+  const ci=coachInfo(TODAY);const c={fit:ci&&ci.d&&ci.d.s&&!ci.done?1:0,today:counts(TODAY).left,tom:counts(addDays(TODAY,1)).left,inbox:inbox().length};
   return VIEWS.map(([k,n,ic])=>`<button data-view="${k}" aria-current="${view===k||(k==="week"&&view.startsWith("d:"))}">${IC[ic]}<span>${n}</span>${c[k]?`<b>${c[k]}</b>`:""}</button>`).join("");
 }
 function render(){
@@ -565,7 +584,7 @@ function render(){
   $("quick").hidden=$("cats").hidden=$("heard").hidden=$("fab").hidden=view==="fit";
   $("vTitle").textContent=title;$("vSub").textContent=sub;$("vNav").innerHTML=nav;$("view").innerHTML=h;
 }
-function setView(v){view=v;reorder=false;fitEdit=false;if(v!=="fit")fitDay=null;if(!v.startsWith("d:"))ls.set("d_view",v);render();window.scrollTo({top:0})}
+function setView(v){if(v==="fit"){location.href="coach.html"+(/[?&]demo\b/.test(location.search)?"?demo":"");return}view=v;reorder=false;fitEdit=false;if(v!=="fit")fitDay=null;if(!v.startsWith("d:"))ls.set("d_view",v);render();window.scrollTo({top:0})}
 
 /* ---------- events ---------- */
 document.addEventListener("click",e=>{
