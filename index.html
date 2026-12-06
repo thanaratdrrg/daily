@@ -119,6 +119,12 @@ button{cursor:pointer}
 .ud button{border:1px solid var(--line);background:var(--fill);border-radius:10px;min-width:44px;min-height:44px;display:grid;place-items:center}
 .ud button:disabled{opacity:.3}
 .ud svg{width:18px;height:18px}
+.list.sortable{overflow:visible}
+.sortable .it{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;transition:transform .18s ease;background:var(--paper)}
+.sortable .it:first-child{border-radius:18px 18px 0 0}.sortable .it:last-child{border-radius:0 0 18px 18px}.sortable .it:only-child{border-radius:18px}
+.sortable .it.lifting{position:relative;z-index:4;transition:none;border-radius:14px;box-shadow:0 16px 32px -12px rgba(0,0,0,.4),0 0 0 2px var(--red);transform-origin:center}
+.hint{font-size:13px;color:var(--sub);margin:14px 6px 6px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.hint button{margin-inline-start:auto;border:0;background:none;color:var(--sub);text-decoration:underline;font-size:13px;min-height:36px}
 .donecap{border:0;background:none;color:var(--sub);font-size:14px;padding:12px 6px;min-height:44px}
 </style>
 <main id="main">
@@ -387,6 +393,46 @@ function resetOrder(s){
   dayItems(s).list.filter(t=>typeof t.ord==="number").forEach(t=>{const c=JSON.parse(JSON.stringify(t));delete c.ord;commit(c)});
   reorder=false;render();
 }
+/* ---------- long-press drag ---------- */
+let pend=null,drag=null,noClick=false;
+function dragStart(it,list,y){
+  const rows=[...list.children],from=rows.indexOf(it);if(from<0)return;
+  const tops=rows.map(r=>{const b=r.getBoundingClientRect();return{top:b.top+scrollY,h:b.height}});
+  drag={it,list,rows,tops,from,to:from,y0:y,s:list.dataset.s};noClick=true;
+  it.classList.add("lifting");it.style.transform="scale(1.02)";
+  try{navigator.vibrate&&navigator.vibrate(15)}catch(e){}
+}
+function dragMove(y){
+  const d=drag,h=d.tops[d.from].h,L=d.tops.length-1,dy=Math.max(d.tops[0].top-d.tops[d.from].top,Math.min(d.tops[L].top-d.tops[d.from].top,y-d.y0));
+  d.it.style.transform=`translateY(${dy}px) scale(1.02)`;
+  const c=d.tops[d.from].top+h/2+dy;let to=d.from;
+  d.tops.forEach((r,i)=>{const mid=r.top+r.h/2;if(i<d.from&&c<mid)to=Math.min(to,i);if(i>d.from&&c>mid)to=Math.max(to,i)});
+  d.to=to;
+  d.rows.forEach((r,i)=>{if(i===d.from)return;const sh=(d.from<i&&i<=to)?-h:(to<=i&&i<d.from)?h:0;r.style.transform=sh?`translateY(${sh}px)`:""});
+  const vy=y-scrollY;if(vy<90)scrollBy(0,-10);else if(vy>innerHeight-150)scrollBy(0,10);
+}
+function dragEnd(){
+  const d=drag;drag=null;
+  d.rows.forEach(r=>{r.style.transform="";r.classList.remove("lifting")});
+  setTimeout(()=>noClick=false,80);
+  if(d.to===d.from)return;
+  const ids=d.rows.map(r=>r.dataset.id);const [m]=ids.splice(d.from,1);ids.splice(d.to,0,m);
+  ids.forEach((id,k)=>{const t=tasks.find(x=>x.id===id);if(t&&t.ord!==k*10){const c=JSON.parse(JSON.stringify(t));c.ord=k*10;commit(c)}});
+}
+$("view").addEventListener("pointerdown",e=>{
+  if(e.button>0||drag)return;const it=e.target.closest(".sortable .it");if(!it||e.target.closest(".ck,.mv"))return;
+  const list=it.parentElement;if(list.children.length<2)return;
+  const p={x:e.pageX,y:e.pageY};p.tm=setTimeout(()=>{if(pend===p){pend=null;dragStart(it,list,p.y)}},350);pend=p;
+});
+addEventListener("pointermove",e=>{
+  if(pend){if(Math.abs(e.pageX-pend.x)>8||Math.abs(e.pageY-pend.y)>8){clearTimeout(pend.tm);pend=null}else pend.y=e.pageY}
+  if(drag){e.preventDefault();dragMove(e.pageY)}
+},{passive:false});
+const stopPress=()=>{if(pend){clearTimeout(pend.tm);pend=null}if(drag)dragEnd()};
+addEventListener("pointerup",stopPress);addEventListener("pointercancel",stopPress);
+document.addEventListener("touchmove",e=>{if(drag)e.preventDefault()},{passive:false});
+$("view").addEventListener("contextmenu",e=>{if(e.target.closest(".sortable"))e.preventDefault()});
+$("view").addEventListener("click",e=>{if(noClick){e.stopPropagation();e.preventDefault()}},true);
 /* ---------- views ---------- */
 const VIEWS=[["today","วันนี้","today"],["tom","พรุ่งนี้","tom"],["inbox","จดไว้ก่อน","inbox"],["week","สัปดาห์","week"]];
 function viewDate(){return view==="today"?TODAY:view==="tom"?addDays(TODAY,1):view.startsWith("d:")?view.slice(2):null}
@@ -406,7 +452,7 @@ function row(t,s,opts){
   else if(opts.inbox)right+=`<button class="mini" data-sch="${esc(t.id)}" data-d="0">วันนี้</button><button class="mini" data-sch="${esc(t.id)}" data-d="1">พรุ่งนี้</button>`;
   else if(!d&&rep(t)==="none"&&s)right+=`<button class="mv" data-post="${esc(t.id)}" aria-label="เลื่อนไปวันถัดไป: ${esc(t.title)}" title="เลื่อนไปวันถัดไป">${IC.next}</button>`;
   const ck=opts.inbox||opts.noCk?"":`<button class="ck" data-ck="${esc(t.id)}" data-s="${esc(s)}" aria-label="${d?"ยกเลิกติ๊ก":"ติ๊กว่าเสร็จ"}: ${esc(t.title)}">${IC.check}</button>`;
-  return `<div class="it${d?" done":""} p${p}">${ck}<button class="tx" data-ed="${esc(t.id)}"><span class="t">${opts.num?`<span class="num">${opts.num}</span>`:""}${esc(t.title)}</span><span class="meta">${m.join("")}</span></button>${right}</div>`;
+  return `<div class="it${d?" done":""} p${p}" data-id="${esc(t.id)}">${ck}<button class="tx" data-ed="${esc(t.id)}"><span class="t">${opts.num?`<span class="num">${opts.num}</span>`:""}${esc(t.title)}</span><span class="meta">${m.join("")}</span></button>${right}</div>`;
 }
 function dayView(s){
   const {list,late}=dayItems(s);
@@ -414,11 +460,11 @@ function dayView(s){
   let h="";
   if(late.length)h+=`<div class="grp late">ค้างจากวันก่อน · ${late.length}</div><div class="list">${late.sort(cmp).map(t=>row(t,s,{late:true})).join("")}</div>`;
   const hasOrd=open.some(t=>typeof t.ord==="number");
-  if(open.length>1)h+=`<div class="ordbar"><span class="sp">${reorder?"กดลูกศรเพื่อเลื่อนงาน":hasOrd?"เรียงตามลำดับที่จัดไว้":"เรียงตามความสำคัญ"}</span>${reorder&&hasOrd?`<button class="ordbtn" data-ordreset="1">กลับไปเรียงตามความสำคัญ</button>`:""}<button class="ordbtn${reorder?" on":""}" data-ordtoggle="1">${reorder?"เสร็จ":"จัดลำดับ"}</button></div>`;
-  if(open.length&&(reorder||hasOrd)){
+  if(open.length){
     const a=open.slice().sort(cmpOrd);
-    h+=`<div class="list" style="margin-top:8px">${a.map((t,i)=>row(t,s,{num:i+1,ud:reorder,first:i===0,last:i===a.length-1})).join("")}</div>`;
-  }else if(open.length){
+    h+=`<div class="hint">${open.length>1?(hasOrd?"เรียงตามที่คุณจัดไว้ · กดค้างที่งานแล้วลากเพื่อเลื่อน":"กดค้างที่งานแล้วลากขึ้นลงเพื่อเลื่อนลำดับ"):"งานวันนี้"}${hasOrd?`<button data-ordreset="1">เรียงตามความสำคัญ</button>`:""}</div><div class="list sortable" data-s="${esc(s)}">${a.map((t,i)=>row(t,s,{num:open.length>1?i+1:0})).join("")}</div>`;
+  }
+  if(false){
     const g=[[1,"ทำก่อน"],[2,"ปกติ"],[3,"ไว้ทีหลัง"]].map(([p,n])=>[n,open.filter(t=>pri(t)===p)]).filter(x=>x[1].length);
     h+=g.map(([n,a])=>`<div class="grp">${n} · ${a.length}</div><div class="list">${a.map(t=>row(t,s,{grouped:true})).join("")}</div>`).join("");
   }
