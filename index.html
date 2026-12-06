@@ -1,0 +1,606 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>วันนี้ทำอะไร</title>
+<meta name="theme-color" content="#f4f1ec" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#161412" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="วันนี้ทำอะไร">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="favicon.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm, personal, quick to scan — the everyday companion, not the site-work tool
+   IDEA: a tear-off day calendar on the wall; each day a red leaf, today's list beneath it
+   PICTURE: the red date leaf with progress, then the list itself
+   COLOUR and TYPE: warm paper, ink, calendar red; category dots; IBM Plex Sans Thai
+   LAYOUT: phone = leaf, list, bottom nav + add button; ≥960px = sidebar with leaf and nav, list in the middle */
+:root{color-scheme:light dark;--bg:light-dark(#f4f1ec,#161412);--paper:light-dark(#ffffff,#211f1c);--ink:light-dark(#1c1a18,#f0ece6);--sub:light-dark(#7a746c,#a69f96);--line:light-dark(#e9e4dc,#34302b);--fill:light-dark(#f7f4ef,#2a2723);--red:#e0442c;--redD:#c23620;--shadow:light-dark(0 1px 2px rgba(60,40,20,.06),0 1px 2px rgba(0,0,0,.4))}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans Thai",system-ui,-apple-system,sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--red);outline-offset:2px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.app{max-width:1180px;margin:0 auto;display:grid;grid-template-columns:minmax(0,1fr);padding:calc(10px + env(safe-area-inset-top)) 14px calc(104px + env(safe-area-inset-bottom))}
+@media(min-width:960px){.app{grid-template-columns:320px minmax(0,1fr);gap:32px;padding:28px 28px 48px}.side{position:sticky;top:28px;align-self:start}}
+.leaf{background:linear-gradient(170deg,var(--red),var(--redD));color:#fff;border-radius:20px 20px 16px 16px;padding:16px 20px 18px;position:relative;box-shadow:0 14px 28px -18px rgba(170,40,20,.7)}
+.leaf::before{content:"";position:absolute;left:10px;right:10px;top:-1px;height:10px;background:radial-gradient(circle at 11px 0,var(--bg) 4.5px,transparent 5px) 0 0/22px 10px repeat-x;background-position:center 0}
+.lrow{display:flex;align-items:flex-end;gap:14px}
+.big{font-size:clamp(68px,19vw,92px);font-weight:700;line-height:.92;letter-spacing:-3px}
+.dname{font-size:22px;font-weight:600;line-height:1.2}
+.dmon{opacity:.85;font-size:15px}
+.sum{margin-top:12px;font-size:16px;font-weight:500}
+.bar{height:8px;border-radius:8px;background:rgba(255,255,255,.28);margin-top:8px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:#fff;border-radius:8px;transition:width .5s cubic-bezier(.2,.8,.2,1)}
+.status{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--sub);margin:10px 4px 0;min-height:20px}
+.status i{width:8px;height:8px;border-radius:50%;background:#9a948b;flex:none}
+.status.ok i{background:#2e9e6a}.status.err i{background:var(--red)}
+.status button{margin-inline-start:auto;border:0;background:none;color:var(--sub);text-decoration:underline;padding:4px}
+.snav{display:none}
+@media(min-width:960px){.snav{display:grid;gap:4px;margin-top:18px}.snav button{display:flex;align-items:center;gap:10px;border:0;background:none;border-radius:12px;padding:10px 12px;min-height:44px;text-align:start;font-weight:500;color:var(--sub)}.snav button[aria-current=true]{background:var(--paper);color:var(--ink);box-shadow:var(--shadow)}.snav b{margin-inline-start:auto;font-weight:600;color:var(--red)}.snav svg{width:20px;height:20px;flex:none}}
+</style>
+<div class="app">
+<aside class="side">
+  <header class="leaf" aria-live="polite">
+    <div class="lrow"><div class="big" id="dNum">–</div><div><div class="dname" id="dName"></div><div class="dmon" id="dMon"></div></div></div>
+    <div class="sum" id="sum">กำลังโหลด…</div>
+    <div class="bar"><i id="barFill"></i></div>
+  </header>
+  <div class="status" id="status"><i></i><span id="statusT"></span><button id="syncBtn" type="button">ซิงก์</button></div>
+  <nav class="snav" id="snav"></nav>
+</aside>
+
+<style>
+.top{display:flex;align-items:center;gap:10px;margin:18px 2px 10px;flex-wrap:wrap}
+.top h1{font-size:26px;line-height:1.15;margin:0;font-weight:700}
+.top .sub{color:var(--sub);font-size:14px}
+.top .nav2{margin-inline-start:auto;display:flex;gap:6px}
+.ib{border:1px solid var(--line);background:var(--paper);border-radius:12px;min-width:44px;min-height:44px;display:grid;place-items:center;padding:0 10px}
+.ib svg{width:18px;height:18px}
+.cats{display:flex;gap:6px;overflow-x:auto;padding:2px 2px 8px;scrollbar-width:none}
+.cats::-webkit-scrollbar{display:none}
+.cat{flex:none;display:flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--paper);border-radius:999px;padding:6px 12px;min-height:36px;font-size:14px}
+.cat[aria-pressed=true]{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.dot{width:9px;height:9px;border-radius:50%;flex:none;display:inline-block}
+.quick{display:flex;gap:8px;margin:4px 0 14px}
+.quick input{flex:1;border:1px solid var(--line);background:var(--paper);border-radius:14px;padding:10px 14px;min-height:48px;font-size:16px;box-shadow:var(--shadow)}
+.quick button{border:0;background:var(--ink);color:var(--paper);border-radius:14px;padding:0 16px;min-height:48px;font-weight:600;white-space:nowrap}
+.mic{border:1px solid var(--line)!important;background:var(--paper)!important;color:var(--red)!important;width:48px;padding:0!important;display:grid;place-items:center;flex:none}
+.mic svg{width:22px;height:22px}
+.mic.on{background:var(--red)!important;color:#fff!important;border-color:var(--red)!important;animation:pulse 1.2s ease-in-out infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 8px rgba(224,68,44,.18)}}
+.heard{font-size:14px;color:var(--sub);margin:-8px 4px 12px;min-height:0}
+.grp{display:flex;align-items:baseline;gap:8px;font-size:14px;color:var(--sub);margin:18px 6px 6px;font-weight:600}
+.grp.late{color:var(--red)}
+.list{background:var(--paper);border:1px solid var(--line);border-radius:18px;overflow:hidden;box-shadow:var(--shadow)}
+.it{display:flex;align-items:center;gap:10px;padding:6px 8px 6px 12px;border-top:1px solid var(--line);animation:in .25s ease-out}
+.it:first-child{border-top:0}
+@keyframes in{from{opacity:0;transform:translateY(4px)}}
+.ck{flex:none;width:30px;height:30px;border-radius:50%;border:2px solid light-dark(#bdb6ac,#5c564e);background:none;display:grid;place-items:center;padding:0;transition:background .15s,border-color .15s}
+.ck svg{width:16px;height:16px;opacity:0;transform:scale(.5);transition:.2s}
+.it.p1 .ck{border-color:var(--red)}
+.it.done .ck{background:var(--red);border-color:var(--red)}
+.it.done .ck svg{opacity:1;transform:none}
+.tx{flex:1;text-align:start;border:0;background:none;padding:8px 0;min-height:48px}
+.tx .t{display:block;font-size:17px;line-height:1.35}
+.it.done .t{text-decoration:line-through;color:var(--sub)}
+.meta{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:13px;color:var(--sub);margin-top:2px}
+.meta span{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+.meta svg{width:13px;height:13px}
+.tag{font-size:12px;font-weight:600;border-radius:6px;padding:0 7px;line-height:20px;white-space:nowrap}
+.tag.p1{background:var(--red);color:#fff}.tag.p3{background:var(--fill);color:var(--sub);border:1px solid var(--line)}
+.tag.late{color:var(--red);background:light-dark(#fde7e2,#3d221c)}
+.tm{flex:none;font-size:14px;font-weight:600;white-space:nowrap;color:var(--red);padding:0 4px}
+.mv{flex:none;border:0;background:none;color:var(--sub);border-radius:10px;min-width:44px;min-height:44px;display:grid;place-items:center}
+.mv svg{width:18px;height:18px}
+.mv:hover{background:var(--fill);color:var(--ink)}
+.mini{flex:none;border:1px solid var(--line);background:var(--fill);border-radius:10px;padding:0 10px;min-height:36px;font-size:13px;white-space:nowrap}
+.empty{padding:34px 18px;text-align:center;color:var(--sub)}
+.empty b{display:block;color:var(--ink);font-size:18px;margin-bottom:4px}
+.donecap{border:0;background:none;color:var(--sub);font-size:14px;padding:12px 6px;min-height:44px}
+</style>
+<main id="main">
+  <div class="top"><div><h1 id="vTitle">วันนี้</h1><div class="sub" id="vSub"></div></div><div class="nav2" id="vNav"></div></div>
+  <div class="cats" id="cats"></div>
+  <form class="quick" id="quick" autocomplete="off"><input id="qIn" placeholder="เพิ่มงาน…" aria-label="เพิ่มงาน" maxlength="140" enterkeyhint="done"><button type="button" class="mic" id="mic" aria-label="พูดเพิ่มงาน" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button><button>เพิ่ม</button></form>
+  <div class="heard" id="heard" aria-live="polite"></div>
+  <div id="view"></div>
+</main>
+</div>
+
+<style>
+.bnav{position:fixed;left:0;right:0;bottom:0;z-index:5;display:grid;grid-template-columns:repeat(4,1fr);background:light-dark(rgba(255,255,255,.9),rgba(33,31,28,.92));backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-top:1px solid var(--line);padding:6px 6px calc(6px + env(safe-area-inset-bottom))}
+.bnav button{border:0;background:none;display:grid;justify-items:center;gap:2px;font-size:12px;color:var(--sub);min-height:52px;padding:4px 0;position:relative}
+.bnav svg{width:22px;height:22px}
+.bnav button[aria-current=true]{color:var(--red);font-weight:600}
+.bnav b{position:absolute;top:2px;left:calc(50% + 6px);background:var(--red);color:#fff;font-size:11px;border-radius:999px;padding:0 5px;line-height:16px;min-width:16px}
+.fab{position:fixed;right:max(16px,env(safe-area-inset-right));bottom:calc(76px + env(safe-area-inset-bottom));z-index:6;width:58px;height:58px;border-radius:20px;border:0;background:var(--red);color:#fff;box-shadow:0 10px 22px -8px rgba(190,50,25,.7);display:grid;place-items:center}
+.fab svg{width:26px;height:26px}
+@media(min-width:960px){.bnav{display:none}.fab{bottom:28px;right:28px}}
+</style>
+<nav class="bnav" id="bnav"></nav>
+<button class="fab" id="fab" aria-label="เพิ่มงานแบบละเอียด"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button>
+
+<style>
+.week{display:grid;gap:8px}
+.wd{display:grid;grid-template-columns:64px minmax(0,1fr);gap:12px;align-items:start;background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:12px;text-align:start;width:100%;box-shadow:var(--shadow)}
+.wd.today{border-color:var(--red);box-shadow:0 0 0 1px var(--red)}
+.wd .wl{text-align:center}
+.wd .wl b{display:block;font-size:26px;line-height:1.05}
+.wd .wl small{color:var(--sub);font-size:13px}
+.wd.today .wl{color:var(--red)}
+.wbar{height:6px;border-radius:6px;background:var(--fill);overflow:hidden;margin:6px 0 6px}
+.wbar i{display:block;height:100%;background:var(--red);border-radius:6px}
+.wc{font-size:13px;color:var(--sub)}
+.wt{font-size:14px;line-height:1.5;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wt.done{color:var(--sub);text-decoration:line-through}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:12px}
+.stat{background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:12px 14px;box-shadow:var(--shadow)}
+.stat b{display:block;font-size:clamp(24px,6vw,32px);line-height:1.1}
+.stat span{font-size:13px;color:var(--sub)}
+@media(min-width:700px){.week{grid-template-columns:repeat(auto-fill,minmax(250px,1fr))}}
+</style>
+
+<style>
+.conn{max-width:520px;margin:12vh auto 0;padding:24px;background:var(--paper);border:1px solid var(--line);border-radius:22px;box-shadow:var(--shadow)}
+.conn h2{margin:0 0 6px;font-size:24px}
+.conn p{color:var(--sub);margin:0 0 14px}
+.conn input{width:100%;border:1px solid var(--line);background:var(--fill);border-radius:12px;padding:12px;min-height:48px;font-size:16px}
+.conn .row{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+.btn{border:1px solid var(--line);background:var(--paper);border-radius:12px;padding:0 16px;min-height:46px;font-weight:500}
+.btn.pri{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.btn.red{background:var(--red);color:#fff;border-color:var(--red)}
+.err{color:var(--red);font-size:14px;margin-top:8px;min-height:20px}
+</style>
+<div class="conn" id="conn" hidden>
+  <h2>เชื่อมแอป</h2>
+  <p>วางลิงก์ติดตั้งแอปที่ได้จาก Google Apps Script (ลิงก์ที่มี #k=…) ครั้งเดียว เครื่องนี้จะจำไว้</p>
+  <input id="connIn" placeholder="https://thanaratdrrg.github.io/daily/#k=…" aria-label="ลิงก์ติดตั้งแอป">
+  <div class="row"><button class="btn pri" id="connGo">เชื่อมแอป</button><a class="btn" href="?demo" style="display:grid;place-items:center;text-decoration:none">ลองดูตัวอย่าง</a></div>
+  <div class="err" id="connErr"></div>
+</div>
+
+<style>
+dialog{border:0;padding:0;background:var(--paper);color:var(--ink);width:min(100vw,560px);max-height:min(92vh,900px);border-radius:22px;box-shadow:0 30px 60px -20px rgba(0,0,0,.45)}
+dialog::backdrop{background:rgba(20,15,10,.45)}
+@media(max-width:600px){dialog{margin:auto 0 0;width:100vw;max-width:100vw;border-radius:22px 22px 0 0;max-height:94vh}}
+.sheet{display:flex;flex-direction:column;max-height:inherit}
+.sh{display:flex;align-items:center;gap:8px;padding:14px 16px 8px}
+.sh h2{margin:0;font-size:19px;flex:1}
+.sb{overflow-y:auto;padding:4px 18px 16px;display:grid;gap:14px}
+.sf{display:flex;gap:8px;flex-wrap:wrap;padding:12px 16px calc(12px + env(safe-area-inset-bottom));border-top:1px solid var(--line)}
+.sf .grow{margin-inline-start:auto}
+.fl{display:grid;gap:6px;font-size:14px;color:var(--sub);font-weight:500}
+.fl input,.fl select,.fl textarea{border:1px solid var(--line);background:var(--fill);border-radius:12px;padding:10px 12px;min-height:46px;font-size:16px;color:var(--ink);width:100%}
+.fl textarea{min-height:84px;resize:vertical;line-height:1.5}
+#eTitle{font-size:19px;font-weight:600;background:none;border:0;border-bottom:2px solid var(--line);border-radius:0;padding:8px 2px}
+#eTitle:focus{border-color:var(--red);outline:0}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.seg button{border:1px solid var(--line);background:var(--paper);border-radius:999px;padding:6px 14px;min-height:40px;font-size:14px;display:inline-flex;align-items:center;gap:6px;color:var(--ink)}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.seg.pr button[data-v="1"][aria-pressed=true]{background:var(--red);border-color:var(--red);color:#fff}
+.subs{display:grid;gap:2px;background:var(--fill);border-radius:14px;padding:6px}
+.sub1{display:flex;align-items:center;gap:8px}
+.sub1 .ck{width:26px;height:26px;margin-inline-start:4px}
+.sub1 input{flex:1;border:0;background:none;padding:8px 4px;min-height:42px;font-size:16px}
+.sub1.done input{text-decoration:line-through;color:var(--sub)}
+.sub1 .x{border:0;background:none;color:var(--sub);min-width:40px;min-height:40px;font-size:20px}
+.sub1 .ck.on{background:var(--red);border-color:var(--red)}.sub1 .ck.on svg{opacity:1;transform:none}
+.addsub{display:flex;gap:6px}
+.addsub input{flex:1;border:1px dashed var(--line);background:none;border-radius:10px;padding:8px 10px;min-height:42px;font-size:15px}
+.toast{position:fixed;left:50%;bottom:calc(150px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--paper);padding:10px 14px;border-radius:14px;font-size:14px;display:flex;gap:12px;align-items:center;justify-content:space-between;z-index:20;width:max-content;min-width:min(88vw,300px);box-shadow:0 10px 24px -10px rgba(0,0,0,.5);max-width:calc(100vw - 32px)}
+.toast button{white-space:nowrap;border:0;background:none;color:inherit;font-weight:700;text-decoration:underline;min-height:36px}
+@media(min-width:960px){.toast{bottom:32px}}
+</style>
+<dialog id="ed">
+  <form class="sheet" id="edF" method="dialog" autocomplete="off">
+    <div class="sh"><h2 id="edH">งานใหม่</h2><button type="button" class="ib" id="edX" aria-label="ปิด"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></div>
+    <div class="sb">
+      <input id="eTitle" placeholder="ต้องทำอะไร" maxlength="140" aria-label="ชื่องาน">
+      <div class="fl">ความสำคัญ<div class="seg pr" id="ePri"><button type="button" data-v="1">ทำก่อน</button><button type="button" data-v="2">ปกติ</button><button type="button" data-v="3">ไว้ทีหลัง</button></div></div>
+      <div class="two">
+        <label class="fl">วัน<input type="date" id="eDate"></label>
+        <label class="fl">เวลา (ไม่ใส่ก็ได้)<input type="time" id="eTime"></label>
+      </div>
+      <div class="seg" id="eQuickDate"><button type="button" data-q="0">วันนี้</button><button type="button" data-q="1">พรุ่งนี้</button><button type="button" data-q="none">ยังไม่ระบุวัน (จดไว้ก่อน)</button></div>
+      <label class="fl">ทำซ้ำ<select id="eRep"><option value="none">ครั้งเดียว</option><option value="daily">ทุกวัน</option><option value="weekly">ทุกสัปดาห์ (เลือกวัน)</option><option value="monthly">ทุกเดือน (วันที่เดียวกัน)</option></select></label>
+      <div class="seg" id="eDays" hidden></div>
+      <div class="fl">หมวด<div class="seg" id="eCat"></div></div>
+      <div class="fl">งานย่อย<div class="subs" id="eSubs"></div><div class="addsub"><input id="eSubIn" placeholder="เพิ่มงานย่อย แล้วกด Enter" maxlength="120" enterkeyhint="enter"></div></div>
+      <label class="fl">โน้ต<textarea id="eNote" placeholder="รายละเอียด เบอร์โทร ที่อยู่ ฯลฯ" maxlength="2000"></textarea></label>
+    </div>
+    <div class="sf"><button type="button" class="btn" id="eDel" style="color:var(--red)">ลบ</button><button type="button" class="btn" id="ePost">เลื่อนไปพรุ่งนี้</button><button class="btn red grow">บันทึก</button></div>
+  </form>
+</dialog>
+<div class="toast" id="toast" hidden><span id="toastT"></span><button id="toastU" type="button">เลิกทำ</button></div>
+
+<script>
+{
+/* ---------- basics ---------- */
+const DOW=["อา","จ","อ","พ","พฤ","ศ","ส"];
+const DOWL=["วันอาทิตย์","วันจันทร์","วันอังคาร","วันพุธ","วันพฤหัสบดี","วันศุกร์","วันเสาร์"];
+const MON=["มกราคม","กุมภาพันธ์","มีนาคม","เมษายน","พฤษภาคม","มิถุนายน","กรกฎาคม","สิงหาคม","กันยายน","ตุลาคม","พฤศจิกายน","ธันวาคม"];
+const MONS=["ม.ค.","ก.พ.","มี.ค.","เม.ย.","พ.ค.","มิ.ย.","ก.ค.","ส.ค.","ก.ย.","ต.ค.","พ.ย.","ธ.ค."];
+const CATS=[["home","บ้าน","#2f7dd1"],["errand","ธุระ","#8a5cd6"],["health","สุขภาพ","#2e9e6a"],["money","ค่าใช้จ่าย","#d98a16"],["work","งาน","#5f6773"],["other","อื่นๆ","#a39e96"]];
+const CAT=Object.fromEntries(CATS.map(c=>[c[0],c]));
+const PRI={1:"ทำก่อน",3:"ไว้ทีหลัง"};
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const pad=n=>String(n).padStart(2,"0");
+const ymd=d=>d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());
+const parse=s=>{const[a,b,c]=String(s).split("-").map(Number);return new Date(a,(b||1)-1,c||1)};
+const addDays=(s,n)=>{const d=parse(s);d.setDate(d.getDate()+n);return ymd(d)};
+const short=s=>{const d=parse(s);return DOW[d.getDay()]+". "+d.getDate()+" "+MONS[d.getMonth()]};
+const ls={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const IC={
+  check:'<svg viewBox="0 0 16 16"><path d="M3 8.5l3.2 3L13 4.5" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  next:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h12M13 6l6 6-6 6"/></svg>',
+  rep:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 0 1 14-5.3L20 9M20 4v5h-5M20 12a8 8 0 0 1-14 5.3L4 15M4 20v-5h5"/></svg>',
+  note:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 6h14M5 12h14M5 18h9"/></svg>',
+  subs:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7l2 2 3-3M4 16l2 2 3-3M13 8h7M13 17h7"/></svg>',
+  left:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg>',
+  right:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>',
+  today:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M8 3v4M16 3v4M4 10h16"/><path d="M9 15l2 2 4-4"/></svg>',
+  tom:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M8 3v4M16 3v4M4 10h16M10 15h6M14 13l2 2-2 2"/></svg>',
+  inbox:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 13l2.5-7h11L20 13v5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><path d="M4 13h4.5l1 2h5l1-2H20"/></svg>',
+  week:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M6 19V11M10 19V7M14 19v-9M18 19V5"/></svg>'
+};
+
+/* ---------- state ---------- */
+const DEMO=/[?&]demo\b/.test(location.search)||!/github\.io$/.test(location.hostname);
+let TODAY=ymd(new Date());
+let token=ls.get("d_tok",""),urlId=ls.get("d_url","");
+let tasks=DEMO?[]:ls.get("d_tasks",[]),queue=DEMO?[]:ls.get("d_q",[]);
+let view=ls.get("d_view","today"),catF="all",weekOff=0,showDone={};
+let st={s:"",t:""},lastSync=0,editId=null,draft=null,undoFn=null;
+
+/* read install link from the address (#k=..&u=..) */
+(function(){const h=location.hash.slice(1);if(!h)return;const p=new URLSearchParams(h);if(p.get("k")){token=p.get("k");ls.set("d_tok",token);if(p.get("u")){urlId=p.get("u");ls.set("d_url",urlId)}history.replaceState(null,"",location.pathname+location.search)}})();
+
+/* ---------- task logic ---------- */
+const pri=t=>[1,2,3].includes(+t.pri)?+t.pri:2;
+const rep=t=>t.rep||"none";
+function occurs(t,s){
+  if(!t.date)return false;
+  const r=rep(t);
+  if(r==="daily")return s>=t.date;
+  if(r==="weekly")return s>=t.date&&(t.days||[]).includes(parse(s).getDay());
+  if(r==="monthly")return s>=t.date&&parse(s).getDate()===parse(t.date).getDate();
+  return t.date===s;
+}
+const isDone=(t,s)=>rep(t)!=="none"?!!(t.doneOn||{})[s]:!!t.done;
+function repText(t){
+  const r=rep(t);
+  if(r==="daily")return "ทุกวัน";
+  if(r==="weekly")return "ทุก "+(t.days||[]).slice().sort().map(i=>DOW[i]+".").join(" ");
+  if(r==="monthly")return "ทุกวันที่ "+parse(t.date).getDate();
+  return "";
+}
+const cmp=(a,b)=>pri(a)-pri(b)||((a.time||"99:99")<(b.time||"99:99")?-1:(a.time||"99:99")>(b.time||"99:99")?1:(a.created||0)-(b.created||0));
+const catOk=t=>catF==="all"||(t.cat||"other")===catF;
+function dayItems(s){
+  const list=tasks.filter(t=>occurs(t,s)&&catOk(t));
+  const late=s===TODAY?tasks.filter(t=>rep(t)==="none"&&t.date&&t.date<TODAY&&!t.done&&catOk(t)):[];
+  return{list,late};
+}
+function counts(s,all){
+  const L=tasks.filter(t=>occurs(t,s)),La=s===TODAY?tasks.filter(t=>rep(t)==="none"&&t.date&&t.date<TODAY&&!t.done):[];
+  const a=L.concat(La);return{tot:a.length,left:a.filter(t=>!isDone(t,s)).length};
+}
+const inbox=()=>tasks.filter(t=>!t.date);
+
+/* ---------- sync ---------- */
+function persist(){if(!DEMO){ls.set("d_tasks",tasks);ls.set("d_q",queue)}}
+function applyOp(arr,o){
+  if(o.op==="put"){const i=arr.findIndex(x=>x.id===o.task.id);if(i<0)arr.push(o.task);else arr[i]=o.task}
+  else if(o.op==="del"){const i=arr.findIndex(x=>x.id===o.id);if(i>=0)arr.splice(i,1)}
+}
+function commit(t,silent){t.upd=Date.now();const o={op:"put",task:JSON.parse(JSON.stringify(t))};applyOp(tasks,o);queue.push(o);persist();render();soon()}
+function removeTask(id){const o={op:"del",id,upd:Date.now()};applyOp(tasks,o);queue.push(o);persist();render();soon()}
+let soonT=0;function soon(){clearTimeout(soonT);soonT=setTimeout(sync,700)}
+let busy=false,again=false;
+const apiUrl=()=>"https://script.google.com/macros/s/"+encodeURIComponent(urlId)+"/exec";
+async function call(ops){
+  if(DEMO){await new Promise(r=>setTimeout(r,150));for(const o of ops)applyOp(demoDb,o);return{ok:true,tasks:JSON.parse(JSON.stringify(demoDb))}}
+  const ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),25000);
+  try{const r=await fetch(apiUrl(),{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({token,fn:"sync",args:{ops}}),signal:ctl.signal});return await r.json()}
+  finally{clearTimeout(tm)}
+}
+async function sync(){
+  if(!DEMO&&(!token||!urlId))return;
+  if(busy){again=true;return}
+  busy=true;const sent=queue.slice();
+  if(!st.s)setStatus("","กำลังซิงก์…");
+  try{
+    const r=await call(sent);
+    if(!r||!r.ok)throw new Error(r&&r.error||"bad");
+    queue=queue.slice(sent.length);
+    const arr=Array.isArray(r.tasks)?r.tasks.filter(t=>t&&typeof t.id==="string").map(clean):[];
+    for(const o of queue)applyOp(arr,o);
+    tasks=arr;lastSync=Date.now();persist();
+    setStatus("ok",queue.length?"กำลังซิงก์…":"ข้อมูลตรงกันทุกเครื่อง");
+  }catch(e){
+    if(String(e&&e.message)==="auth")setStatus("err","รหัสเชื่อมแอปไม่ถูกต้อง วางลิงก์ติดตั้งใหม่อีกครั้ง");
+    else setStatus("err",navigator.onLine===false?"ออฟไลน์อยู่ จะซิงก์ให้เองเมื่อกลับมาออนไลน์":"ซิงก์ไม่สำเร็จ งานที่เพิ่มยังอยู่ในเครื่อง จะลองใหม่ให้เอง");
+  }
+  busy=false;render();
+  if(again){again=false;sync()}
+}
+function clean(t){return{...t,title:String(t.title||""),date:typeof t.date==="string"?t.date:"",time:typeof t.time==="string"?t.time:"",note:typeof t.note==="string"?t.note:"",cat:CAT[t.cat]?t.cat:"other",subs:Array.isArray(t.subs)?t.subs.filter(x=>x&&typeof x.t==="string"):[],days:Array.isArray(t.days)?t.days.map(Number):[],doneOn:t.doneOn&&typeof t.doneOn==="object"?t.doneOn:{}}}
+function setStatus(s,t){st={s,t};const el=$("status");el.className="status "+s;$("statusT").textContent=t+(DEMO?" (โหมดตัวอย่าง)":"")}
+setInterval(()=>{if(!document.hidden&&Date.now()-lastSync>30000)sync()},10000);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden){render();sync()}});
+window.addEventListener("online",sync);
+$("syncBtn").addEventListener("click",sync);
+
+/* ---------- actions ---------- */
+const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+function prune(m){const cut=addDays(TODAY,-60),o={};for(const k in m||{})if(k>=cut&&m[k])o[k]=true;return o}
+function toggle(id,s){
+  const t=tasks.find(x=>x.id===id);if(!t)return;const c=JSON.parse(JSON.stringify(t));
+  if(rep(c)!=="none"){const m=prune(c.doneOn);if(m[s])delete m[s];else m[s]=true;c.doneOn=m}else c.done=!c.done;
+  commit(c);
+}
+function postpone(id){
+  const t=tasks.find(x=>x.id===id);if(!t||rep(t)!=="none")return;
+  const prev=JSON.parse(JSON.stringify(t)),base=t.date&&t.date>TODAY?t.date:TODAY;
+  const c=JSON.parse(JSON.stringify(t));c.date=addDays(base,1);c.done=false;commit(c);
+  toast("เลื่อนไป "+short(c.date)+" แล้ว",()=>commit(prev));
+}
+function schedule(id,d){const t=tasks.find(x=>x.id===id);if(!t)return;const c=JSON.parse(JSON.stringify(t));c.date=d;commit(c);toast("ย้ายไป "+short(d)+" แล้ว",()=>{const b=JSON.parse(JSON.stringify(c));b.date="";commit(b)})}
+let toastT=0;
+function toast(msg,undo){$("toastT").textContent=msg;undoFn=undo;$("toastU").hidden=!undo;$("toast").hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>$("toast").hidden=true,4500)}
+$("toastU").addEventListener("click",()=>{if(undoFn)undoFn();undoFn=null;$("toast").hidden=true});
+
+/* ---------- views ---------- */
+const VIEWS=[["today","วันนี้","today"],["tom","พรุ่งนี้","tom"],["inbox","จดไว้ก่อน","inbox"],["week","สัปดาห์","week"]];
+function viewDate(){return view==="today"?TODAY:view==="tom"?addDays(TODAY,1):view.startsWith("d:")?view.slice(2):null}
+function row(t,s,opts){
+  const d=s?isDone(t,s):!!t.done,p=pri(t),c=CAT[t.cat||"other"]||CAT.other;
+  const subs=(t.subs||[]),sd=subs.filter(x=>x.d).length;
+  const m=[];
+  if(opts.late)m.push(`<span class="tag late">ค้างจาก ${esc(short(t.date))}</span>`);
+  if(PRI[p]&&!d&&!opts.grouped)m.push(`<span class="tag p${p}">${PRI[p]}</span>`);
+  m.push(`<span><i class="dot" style="background:${c[2]}"></i>${esc(c[1])}</span>`);
+  if(opts.showDate&&t.date)m.push(`<span>${esc(short(t.date))}</span>`);
+  if(rep(t)!=="none")m.push(`<span>${IC.rep}${esc(repText(t))}</span>`);
+  if(subs.length)m.push(`<span>${IC.subs}${sd}/${subs.length}</span>`);
+  if(t.note)m.push(`<span>${IC.note}โน้ต</span>`);
+  let right=t.time?`<span class="tm">${esc(t.time)}</span>`:"";
+  if(opts.inbox)right+=`<button class="mini" data-sch="${esc(t.id)}" data-d="0">วันนี้</button><button class="mini" data-sch="${esc(t.id)}" data-d="1">พรุ่งนี้</button>`;
+  else if(!d&&rep(t)==="none"&&s)right+=`<button class="mv" data-post="${esc(t.id)}" aria-label="เลื่อนไปวันถัดไป: ${esc(t.title)}" title="เลื่อนไปวันถัดไป">${IC.next}</button>`;
+  const ck=opts.inbox||opts.noCk?"":`<button class="ck" data-ck="${esc(t.id)}" data-s="${esc(s)}" aria-label="${d?"ยกเลิกติ๊ก":"ติ๊กว่าเสร็จ"}: ${esc(t.title)}">${IC.check}</button>`;
+  return `<div class="it${d?" done":""} p${p}">${ck}<button class="tx" data-ed="${esc(t.id)}"><span class="t">${esc(t.title)}</span><span class="meta">${m.join("")}</span></button>${right}</div>`;
+}
+function dayView(s){
+  const {list,late}=dayItems(s);
+  const open=list.filter(t=>!isDone(t,s)).sort(cmp),done=list.filter(t=>isDone(t,s)).sort(cmp);
+  let h="";
+  if(late.length)h+=`<div class="grp late">ค้างจากวันก่อน · ${late.length}</div><div class="list">${late.sort(cmp).map(t=>row(t,s,{late:true})).join("")}</div>`;
+  if(open.length){
+    const g=[[1,"ทำก่อน"],[2,"ปกติ"],[3,"ไว้ทีหลัง"]].map(([p,n])=>[n,open.filter(t=>pri(t)===p)]).filter(x=>x[1].length);
+    h+=g.map(([n,a])=>`<div class="grp">${n} · ${a.length}</div><div class="list">${a.map(t=>row(t,s,{grouped:true})).join("")}</div>`).join("");
+  }
+  if(!open.length&&!late.length)h+=`<div class="list"><div class="empty"><b>${list.length?"ทำครบทุกงานแล้ว":"ยังไม่มีงาน"}</b>${list.length?"พักได้เลย":"พิมพ์ในช่องด้านบนเพื่อเพิ่มงาน"}</div></div>`;
+  if(done.length){const k=s;h+=showDone[k]?`<div class="grp">เสร็จแล้ว · ${done.length}</div><div class="list">${done.map(t=>row(t,s,{})).join("")}</div>`:`<button class="donecap" data-showdone="${esc(k)}">ดูงานที่เสร็จแล้ว (${done.length})</button>`}
+  return h;
+}
+function inboxView(){
+  const a=inbox().filter(catOk).sort(cmp);
+  return a.length?`<div class="grp">นึกอะไรได้จดไว้ก่อน แล้วค่อยกดย้ายไปวันที่จะทำ</div><div class="list">${a.map(t=>row(t,null,{inbox:true})).join("")}</div>`:`<div class="list"><div class="empty"><b>ยังไม่มีอะไรจดไว้</b>นึกอะไรขึ้นมาได้ พิมพ์ไว้ในช่องด้านบนก่อนเลย ยังไม่ต้องใส่วัน</div></div>`;
+}
+function weekStart(){const d=parse(TODAY);const dw=(d.getDay()+6)%7;d.setDate(d.getDate()-dw+weekOff*7);return ymd(d)}
+function weekView(){
+  const ws=weekStart(),days=[...Array(7)].map((_,i)=>addDays(ws,i));
+  let tot=0,dn=0;
+  const cards=days.map(s=>{
+    const L=tasks.filter(t=>occurs(t,s)&&catOk(t)).sort(cmp),n=L.length,k=L.filter(t=>isDone(t,s)).length;tot+=n;dn+=k;
+    const d=parse(s),items=L.slice(0,4).map(t=>`<div class="wt${isDone(t,s)?" done":""}">${t.time?esc(t.time)+" ":""}${esc(t.title)}</div>`).join("")+(n>4?`<div class="wc">อีก ${n-4} งาน</div>`:"");
+    return `<button class="wd${s===TODAY?" today":""}" data-day="${s}"><div class="wl"><small>${DOW[d.getDay()]}.</small><b>${d.getDate()}</b></div><div><div class="wc">${n?`เสร็จ ${k} จาก ${n}`:"ไม่มีงาน"}</div><div class="wbar"><i style="width:${n?k/n*100:0}%"></i></div>${items}</div></button>`;
+  }).join("");
+  const reps=tasks.filter(t=>rep(t)!=="none"&&catOk(t)).sort(cmp);
+  const later=tasks.filter(t=>rep(t)==="none"&&t.date>addDays(ws,6)&&!t.done&&catOk(t)).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:cmp(a,b));
+  return `<div class="stats"><div class="stat"><b>${dn}</b><span>เสร็จแล้ว</span></div><div class="stat"><b>${tot-dn}</b><span>ยังไม่เสร็จ</span></div><div class="stat"><b>${tot?Math.round(dn/tot*100):0}%</b><span>ของสัปดาห์</span></div></div><div class="week">${cards}</div>`+
+    (reps.length?`<div class="grp">งานประจำ · ${reps.length}</div><div class="list">${reps.map(t=>row(t,null,{noCk:true})).join("")}</div>`:"")+
+    (later.length?`<div class="grp">นัดล่วงหน้า · ${later.length}</div><div class="list">${later.map(t=>row(t,t.date,{showDate:true})).join("")}</div>`:"");
+}
+function navHtml(cls){
+  const c={today:counts(TODAY).left,tom:counts(addDays(TODAY,1)).left,inbox:inbox().length};
+  return VIEWS.map(([k,n,ic])=>`<button data-view="${k}" aria-current="${view===k||(k==="week"&&view.startsWith("d:"))}">${IC[ic]}<span>${n}</span>${c[k]?`<b>${c[k]}</b>`:""}</button>`).join("");
+}
+function render(){
+  const now=ymd(new Date());if(now!==TODAY)TODAY=now;
+  const d=parse(TODAY);
+  $("dNum").textContent=d.getDate();$("dName").textContent=DOWL[d.getDay()];$("dMon").textContent=MON[d.getMonth()]+" "+(d.getFullYear()+543);
+  const c=counts(TODAY),ct=counts(addDays(TODAY,1));
+  $("sum").textContent=c.tot===0?"วันนี้ยังไม่มีงาน":c.left===0?"ทำครบทุกงานแล้ววันนี้":`วันนี้เหลือ ${c.left} จาก ${c.tot} งาน`+(ct.left?` · พรุ่งนี้ ${ct.left}`:"");
+  $("barFill").style.width=c.tot?((c.tot-c.left)/c.tot*100)+"%":"0%";
+  $("bnav").innerHTML=navHtml();$("snav").innerHTML=navHtml();
+  $("cats").innerHTML=[["all","ทั้งหมด",""]].concat(CATS).map(([k,n,col])=>`<button class="cat" data-cat="${k}" aria-pressed="${catF===k}">${col?`<i class="dot" style="background:${col}"></i>`:""}${n}</button>`).join("");
+  const vd=viewDate();let h="",title="",sub="",nav="";
+  if(vd){title=view==="today"?"วันนี้":view==="tom"?"พรุ่งนี้":short(vd);sub=view.startsWith("d:")?DOWL[parse(vd).getDay()]:DOWL[parse(vd).getDay()]+" "+parse(vd).getDate()+" "+MON[parse(vd).getMonth()];h=dayView(vd);if(view.startsWith("d:"))nav=`<button class="ib" data-view="week" aria-label="กลับไปสัปดาห์">${IC.left}</button>`;$("qIn").placeholder=view==="today"?"วันนี้ต้องทำอะไร… หรือกดไมค์แล้วพูด":view==="tom"?"พรุ่งนี้ต้องทำอะไร…":"เพิ่มงาน "+short(vd)+"…"}
+  else if(view==="inbox"){title="จดไว้ก่อน";sub="เรื่องที่นึกขึ้นได้ ยังไม่ระบุวัน";h=inboxView();$("qIn").placeholder="นึกอะไรได้ จดไว้ก่อน…"}
+  else{const ws=weekStart();title=weekOff===0?"สัปดาห์นี้":weekOff===1?"สัปดาห์หน้า":weekOff===-1?"สัปดาห์ที่แล้ว":"สัปดาห์";sub=short(ws)+" – "+short(addDays(ws,6));h=weekView();nav=`<button class="ib" data-wk="-1" aria-label="สัปดาห์ก่อน">${IC.left}</button><button class="ib" data-wk="0">นี้</button><button class="ib" data-wk="1" aria-label="สัปดาห์ถัดไป">${IC.right}</button>`;$("qIn").placeholder="จดไว้ก่อน…"}
+  $("vTitle").textContent=title;$("vSub").textContent=sub;$("vNav").innerHTML=nav;$("view").innerHTML=h;
+}
+function setView(v){view=v;if(!v.startsWith("d:"))ls.set("d_view",v);render();window.scrollTo({top:0})}
+
+/* ---------- events ---------- */
+document.addEventListener("click",e=>{
+  const b=e.target.closest("button");if(!b)return;
+  if(b.dataset.view){setView(b.dataset.view);return}
+  if(b.dataset.cat){catF=b.dataset.cat;render();return}
+  if(b.dataset.wk!=null){weekOff=b.dataset.wk==="0"?0:weekOff+(+b.dataset.wk);render();return}
+  if(b.dataset.day){setView(b.dataset.day===TODAY?"today":b.dataset.day===addDays(TODAY,1)?"tom":"d:"+b.dataset.day);return}
+  if(b.dataset.ck){toggle(b.dataset.ck,b.dataset.s);return}
+  if(b.dataset.post){postpone(b.dataset.post);return}
+  if(b.dataset.sch){schedule(b.dataset.sch,addDays(TODAY,+b.dataset.d));return}
+  if(b.dataset.showdone){showDone[b.dataset.showdone]=true;render();return}
+  if(b.dataset.ed){openEd(b.dataset.ed);return}
+});
+$("quick").addEventListener("submit",e=>{
+  e.preventDefault();const title=$("qIn").value.trim();if(!title)return;
+  addFromText(title,false);$("qIn").value="";
+});
+$("fab").addEventListener("click",()=>openEd(null));
+
+/* ---------- editor ---------- */
+function segSet(el,v){el.querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.v===String(v)))}
+function drawEd(){
+  const t=draft;
+  $("eTitle").value=t.title;$("eDate").value=t.date||"";$("eTime").value=t.time||"";$("eRep").value=rep(t);$("eNote").value=t.note||"";
+  segSet($("ePri"),pri(t));
+  $("eCat").innerHTML=CATS.map(([k,n,col])=>`<button type="button" data-v="${k}" aria-pressed="${(t.cat||"other")===k}"><i class="dot" style="background:${col}"></i>${n}</button>`).join("");
+  $("eDays").hidden=rep(t)!=="weekly";
+  $("eDays").innerHTML=DOW.map((n,i)=>`<button type="button" data-v="${i}" aria-pressed="${(t.days||[]).includes(i)}">${n}.</button>`).join("");
+  drawSubs();
+  $("eQuickDate").querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.q==="none"?!t.date:t.date===addDays(TODAY,+b.dataset.q)));
+}
+function drawSubs(){
+  $("eSubs").innerHTML=(draft.subs||[]).map((s,i)=>`<div class="sub1${s.d?" done":""}"><button type="button" class="ck${s.d?" on":""}" data-si="${i}" aria-label="ติ๊กงานย่อย">${IC.check}</button><input data-st="${i}" value="${esc(s.t)}" maxlength="120" aria-label="งานย่อย"><button type="button" class="x" data-sx="${i}" aria-label="ลบงานย่อย">×</button></div>`).join("")||`<div style="color:var(--sub);font-size:14px;padding:6px 8px">ยังไม่มีงานย่อย</div>`;
+}
+function readEd(){
+  draft.title=$("eTitle").value.trim();draft.date=$("eDate").value||"";draft.time=$("eTime").value||"";draft.rep=$("eRep").value;draft.note=$("eNote").value.trim();
+  $("eSubs").querySelectorAll("[data-st]").forEach(i=>{const s=draft.subs[+i.dataset.st];if(s)s.t=i.value});
+  draft.subs=draft.subs.filter(s=>s.t.trim());
+}
+function openEd(id){
+  editId=id;const t=id?tasks.find(x=>x.id===id):null;if(id&&!t)return;
+  const vd=viewDate();
+  draft=t?JSON.parse(JSON.stringify(t)):{id:newId(),title:$("qIn").value.trim(),date:view==="inbox"?"":(vd||TODAY),rep:"none",time:"",pri:2,cat:catF==="all"?"other":catF,note:"",subs:[],done:false,doneOn:{},created:Date.now()};
+  draft.subs=draft.subs||[];
+  $("edH").textContent=t?"แก้ไขงาน":"งานใหม่";$("eDel").hidden=!t;$("ePost").hidden=!t||rep(t)!=="none";
+  drawEd();
+  try{$("ed").showModal()}catch(e){$("ed").setAttribute("open","")}
+  if(!t)setTimeout(()=>$("eTitle").focus(),50);
+}
+const closeEd=()=>{try{$("ed").close()}catch(e){$("ed").removeAttribute("open")}};
+$("edX").addEventListener("click",closeEd);
+$("ePri").addEventListener("click",e=>{const b=e.target.closest("button");if(b){draft.pri=+b.dataset.v;segSet($("ePri"),draft.pri)}});
+$("eCat").addEventListener("click",e=>{const b=e.target.closest("button");if(b){draft.cat=b.dataset.v;segSet($("eCat"),draft.cat)}});
+$("eDays").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const i=+b.dataset.v,s=new Set(draft.days||[]);s.has(i)?s.delete(i):s.add(i);draft.days=[...s];b.setAttribute("aria-pressed",s.has(i))});
+$("eRep").addEventListener("change",()=>{readEd();if(draft.rep!=="none"&&!draft.date)draft.date=TODAY;if(draft.rep==="weekly"&&!(draft.days||[]).length)draft.days=[parse(draft.date).getDay()];drawEd()});
+$("eDate").addEventListener("change",()=>{readEd();drawEd()});
+$("eQuickDate").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;readEd();if(b.dataset.q==="none"){draft.date="";draft.rep="none"}else draft.date=addDays(TODAY,+b.dataset.q);drawEd()});
+$("eSubs").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;readEd();if(b.dataset.si!=null){const s=draft.subs[+b.dataset.si];if(s)s.d=!s.d}else if(b.dataset.sx!=null)draft.subs.splice(+b.dataset.sx,1);drawSubs()});
+$("eSubIn").addEventListener("keydown",e=>{if(e.key!=="Enter")return;e.preventDefault();const v=e.target.value.trim();if(!v)return;readEd();draft.subs.push({t:v,d:false});e.target.value="";drawSubs()});
+$("edF").addEventListener("submit",e=>{
+  e.preventDefault();readEd();
+  const pend=$("eSubIn").value.trim();if(pend){draft.subs.push({t:pend,d:false});$("eSubIn").value=""}
+  if(!draft.title){$("eTitle").focus();return}
+  if(draft.rep!=="none"&&!draft.date)draft.date=TODAY;
+  if(draft.rep==="weekly"&&!(draft.days||[]).length)draft.days=[parse(draft.date).getDay()];
+  if(draft.rep!=="weekly")delete draft.days;
+  commit(draft);closeEd();if(!editId)$("qIn").value="";
+});
+$("eDel").addEventListener("click",()=>{const t=tasks.find(x=>x.id===editId);if(!t)return;const keep=JSON.parse(JSON.stringify(t));removeTask(editId);closeEd();toast("ลบ \""+keep.title.slice(0,24)+"\" แล้ว",()=>commit(keep))});
+$("ePost").addEventListener("click",()=>{const id=editId;closeEd();postpone(id)});
+
+/* ---------- connect ---------- */
+function connectFrom(str){
+  const m=String(str).match(/#(.+)$/);if(!m)return false;const p=new URLSearchParams(m[1]);
+  if(!p.get("k")||!p.get("u"))return false;token=p.get("k");urlId=p.get("u");ls.set("d_tok",token);ls.set("d_url",urlId);return true;
+}
+$("connGo").addEventListener("click",()=>{if(connectFrom($("connIn").value.trim())){$("conn").hidden=true;$("main").parentElement.hidden=false;$("bnav").hidden=false;$("fab").hidden=false;sync()}else $("connErr").textContent="ลิงก์ไม่ครบ ต้องมีทั้ง k= และ u= ลองคัดลอกใหม่อีกครั้ง"});
+
+
+/* ---------- understand spoken / typed Thai ---------- */
+const TDAY=[["อาทิตย์",0],["จันทร์",1],["อังคาร",2],["พุธ",3],["พฤหัสบดี",4],["พฤหัส",4],["ศุกร์",5],["เสาร์",6]];
+function understand(raw){
+  const NW=[["สิบเอ็ด",11],["สิบสอง",12],["สิบ",10],["หนึ่ง",1],["สอง",2],["สาม",3],["สี่",4],["ห้า",5],["หก",6],["เจ็ด",7],["แปด",8],["เก้า",9]];
+  let x=" "+raw.replace(/[๐-๙]/g,c=>"๐๑๒๓๔๕๖๗๘๙".indexOf(c)).replace(/\s+/g," ").trim()+" ";const r={};
+  for(const[w,n]of NW)x=x.replace(new RegExp(w+"(?= ?(?:โมง|ทุ่ม))","g"),n+" ");
+  const cut=re=>{const m=x.match(re);if(m)x=x.replace(m[0]," ");return m};
+  let m;
+  if(cut(/(ด่วนมาก|ด่วน|สำคัญมาก|ทำก่อน)/))r.pri=1;
+  else if(cut(/(ไว้ทีหลัง|ไม่รีบ|ว่างๆ ค่อยทำ|ว่างๆ)/))r.pri=3;
+  if(m=cut(/ทุก ?วัน ?(อาทิตย์|จันทร์|อังคาร|พุธ|พฤหัสบดี|พฤหัส|ศุกร์|เสาร์)((?: ?(?:และ|กับ|,)? ?(?:วัน)?(?:อาทิตย์|จันทร์|อังคาร|พุธ|พฤหัสบดี|พฤหัส|ศุกร์|เสาร์))*)/)){
+    r.rep="weekly";r.days=[...new Set(TDAY.filter(([n])=>m[0].includes(n)).map(d=>d[1]))];
+  }else if(m=cut(/ทุก ?วัน(?:ที่)? ?(\d{1,2}) ?(?:ของ ?)?(?:ทุก ?)?เดือน/)||cut(/ทุก ?เดือน ?(?:วันที่ ?(\d{1,2}))?/)){r.rep="monthly";const dd=+(m&&m[1]||0);if(dd>=1&&dd<=31){const d=parse(TODAY);let c=new Date(d.getFullYear(),d.getMonth(),dd);if(c<d)c=new Date(d.getFullYear(),d.getMonth()+1,dd);r.date=ymd(c)}}
+  else if(cut(/ทุก ?วัน/))r.rep="daily";
+  if(m=cut(/(\d{1,2}) ?[:.] ?(\d{2}) ?(?:น\.|นาฬิกา)?/))r.time=pad(+m[1])+":"+m[2];
+  else if(m=cut(/บ่าย ?(\d{1,2})? ?โมง( ?ครึ่ง)?/))r.time=pad(12+(+(m[1]||1)%12))+(m[2]?":30":":00");
+  else if(m=cut(/(\d{1,2}) ?โมง ?(เช้า|เย็น)?( ?ครึ่ง)?/)){let h=+m[1];if(m[2]==="เย็น"&&h<12)h+=12;else if(!m[2]&&h>=1&&h<=6&&h<12)h+=12;r.time=pad(h%24)+(m[3]?":30":":00")}
+  else if(m=cut(/(\d{1,2}) ?ทุ่ม( ?ครึ่ง)?/))r.time=pad(Math.min(23,18+(+m[1])))+(m[2]?":30":":00");
+  else if(cut(/เที่ยงคืน/))r.time="00:00";
+  else if(cut(/เที่ยง(?:วัน)?/))r.time="12:00";
+  if(r.date){}
+  else if(cut(/(มะรืน ?นี้|มะรืน)/))r.date=addDays(TODAY,2);
+  else if(cut(/พรุ่ง ?นี้/))r.date=addDays(TODAY,1);
+  else if(cut(/วัน ?นี้/))r.date=TODAY;
+  else if(cut(/(?:ยังไม่รู้วัน|จดไว้ก่อน)/))r.date="";
+  else if(!r.rep&&(m=cut(/(?:วัน)?(อาทิตย์|จันทร์|อังคาร|พุธ|พฤหัสบดี|พฤหัส|ศุกร์|เสาร์) ?(หน้า)?/))){const want=TDAY.find(d=>d[0]===m[1])[1];let n=(want-parse(TODAY).getDay()+7)%7;if(n===0||m[2])n+=n===0?7:0;if(m[2]&&n<7)n+=7;r.date=addDays(TODAY,n)}
+  x=x.replace(/ (ตอน|เวลา|ช่วง|นะ|ด้วย|ครับ|ค่ะ|คะ)(?= )/g," ").replace(/^ ?(ต้อง|อย่าลืม|เตือนให้) ?/,"").replace(/\s+/g," ").trim();
+  r.title=x||raw.trim();
+  return r;
+}
+function addFromText(text,spoken){
+  const u=understand(text),vd=viewDate();
+  const t={id:newId(),title:u.title,date:u.date!==undefined?u.date:(vd||""),rep:u.rep||"none",time:u.time||"",pri:u.pri||2,cat:catF==="all"?"other":catF,note:"",subs:[],done:false,doneOn:{},created:Date.now()};
+  if(t.rep!=="none"&&!t.date)t.date=TODAY;
+  if(t.rep==="weekly"){t.days=u.days&&u.days.length?u.days:[parse(t.date).getDay()]}
+  commit(t);
+  const where=t.rep!=="none"?repText(t):t.date?(t.date===TODAY?"วันนี้":t.date===addDays(TODAY,1)?"พรุ่งนี้":short(t.date)):"จดไว้ก่อน";
+  toast("เพิ่ม \""+t.title.slice(0,28)+"\" · "+where+(t.time?" "+t.time:"")+(t.pri===1?" · ทำก่อน":""),()=>removeTask(t.id));
+}
+
+/* ---------- microphone ---------- */
+{
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  const mic=$("mic"),heard=$("heard");
+  if(SR){mic.hidden=false}
+  let rec=null,finalText="",on=false;
+  function stop(){on=false;mic.classList.remove("on");mic.setAttribute("aria-label","พูดเพิ่มงาน")}
+  mic.addEventListener("click",()=>{
+    if(on&&rec){try{rec.stop()}catch(e){}return}
+    try{rec=new SR()}catch(e){heard.textContent="เครื่องนี้ใช้ไมค์ในแอปไม่ได้ ใช้ปุ่มไมค์บนคีย์บอร์ดแทนได้";return}
+    rec.lang="th-TH";rec.interimResults=true;rec.continuous=false;rec.maxAlternatives=1;finalText="";
+    rec.onresult=e=>{let interim="";for(let i=e.resultIndex;i<e.results.length;i++){const r=e.results[i];if(r.isFinal)finalText+=r[0].transcript;else interim+=r[0].transcript}heard.textContent="ได้ยินว่า: "+(finalText+interim)};
+    rec.onerror=e=>{heard.textContent=e.error==="not-allowed"||e.error==="service-not-allowed"?"ยังไม่ได้อนุญาตให้ใช้ไมค์ ไปเปิดในการตั้งค่าเบราว์เซอร์ก่อน":e.error==="no-speech"?"ไม่ได้ยินเสียง ลองกดแล้วพูดใหม่อีกครั้ง":"ใช้ไมค์ไม่สำเร็จ ลองใหม่อีกครั้ง";stop()};
+    rec.onend=()=>{stop();const t=finalText.trim();if(t){heard.textContent="";addFromText(t,true)}else if(heard.textContent.startsWith("ได้ยินว่า"))heard.textContent=""};
+    try{rec.start();on=true;mic.classList.add("on");mic.setAttribute("aria-label","หยุดฟัง");heard.textContent="กำลังฟัง… พูดได้เลย เช่น \"พรุ่งนี้บ่ายสองโมงไปธนาคาร\""}catch(e){stop();heard.textContent="ใช้ไมค์ไม่สำเร็จ ลองใหม่อีกครั้ง"}
+  });
+}
+
+/* ---------- demo data ---------- */
+let demoDb=[];
+if(DEMO){
+  const T=TODAY,N=()=>newId(),now=Date.now();
+  demoDb=[
+    {id:N(),title:"จ่ายค่าไฟ",date:T,pri:1,cat:"money",time:"",rep:"none",note:"เลขที่ผู้ใช้ไฟอยู่ในบิลเดือนก่อน"},
+    {id:N(),title:"รดน้ำต้นไม้",date:addDays(T,-10),pri:2,cat:"home",time:"07:30",rep:"daily"},
+    {id:N(),title:"ซื้อของเข้าบ้าน",date:T,pri:2,cat:"errand",time:"18:00",rep:"none",subs:[{t:"ไข่",d:true},{t:"นม",d:false},{t:"น้ำยาล้างจาน",d:false}]},
+    {id:N(),title:"ออกกำลังกาย 30 นาที",date:addDays(T,-20),pri:2,cat:"health",rep:"weekly",days:[1,3,5],time:"19:00"},
+    {id:N(),title:"โทรนัดช่างแอร์",date:addDays(T,-1),pri:1,cat:"home",rep:"none",note:"ช่างวิชัย 08x-xxx-xxxx"},
+    {id:N(),title:"จัดตู้เสื้อผ้า",date:T,pri:3,cat:"home",rep:"none"},
+    {id:N(),title:"ไปธนาคาร อัปเดตสมุดบัญชี",date:addDays(T,1),pri:2,cat:"errand",time:"10:00",rep:"none"},
+    {id:N(),title:"ต่อประกันรถ",date:addDays(T,5),pri:1,cat:"money",rep:"none"},
+    {id:N(),title:"หาของขวัญวันเกิดแม่",date:"",pri:2,cat:"other",rep:"none"},
+    {id:N(),title:"เช็คลมยาง",date:"",pri:3,cat:"errand",rep:"none"}
+  ].map((t,i)=>clean({done:false,doneOn:{},note:"",subs:[],created:now+i,...t}));
+}
+
+/* ---------- start ---------- */
+render();
+if(!DEMO&&(!token||!urlId)){$("conn").hidden=false;$("main").parentElement.hidden=true;$("bnav").hidden=true;$("fab").hidden=true}
+else{setStatus("",tasks.length?"กำลังซิงก์…":"กำลังโหลด…");sync()}
+setInterval(()=>{if(ymd(new Date())!==TODAY)render()},60000);
+if("serviceWorker" in navigator&&!DEMO&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(()=>{});
+}
+</script>
+</body>
+</html>
