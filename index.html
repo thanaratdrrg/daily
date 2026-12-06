@@ -125,6 +125,26 @@ button{cursor:pointer}
 .sortable .it.lifting{position:relative;z-index:4;transition:none;border-radius:14px;box-shadow:0 16px 32px -12px rgba(0,0,0,.4),0 0 0 2px var(--red);transform-origin:center}
 .hint{font-size:13px;color:var(--sub);margin:14px 6px 6px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .hint button{margin-inline-start:auto;border:0;background:none;color:var(--sub);text-decoration:underline;font-size:13px;min-height:36px}
+.fitcard{display:flex;align-items:center;gap:12px;width:100%;text-align:start;background:var(--paper);border:1px solid var(--line);border-radius:18px;padding:12px 14px;margin:10px 0 4px;box-shadow:var(--shadow);min-height:56px}
+.fitcard svg{width:26px;height:26px;color:var(--red);flex:none}
+.fitcard b{display:block;font-size:16px}.fitcard small{color:var(--sub);font-size:13px}
+.fitcard .wbar{width:70px;flex:none;margin:0 0 0 auto}
+.fweek{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin:4px 0 14px}
+.fd{border:1px solid var(--line);background:var(--paper);border-radius:14px;padding:8px 0;display:grid;justify-items:center;gap:2px;min-height:64px;font-size:12px;color:var(--sub)}
+.fd b{font-size:18px;color:var(--ink);line-height:1.1}
+.fd i{width:8px;height:8px;border-radius:50%;background:var(--line)}
+.fd.has i{background:light-dark(#f3b5a9,#6b3226)}.fd.part i{background:#e8a33a}.fd.full i{background:var(--red)}
+.fd.today{border-color:var(--red)}.fd.sel{background:var(--ink);border-color:var(--ink)}.fd.sel b,.fd.sel{color:var(--paper)}
+.fhead{display:flex;align-items:center;gap:8px;margin:6px 4px 8px;flex-wrap:wrap}
+.fhead h2{margin:0;font-size:20px;flex:1}
+.fx .meta{font-size:14px}
+.fxrow{display:grid;grid-template-columns:minmax(0,1fr) 64px minmax(0,110px) 40px;gap:6px;align-items:center;padding:8px 10px;border-top:1px solid var(--line)}
+.fxrow:first-child{border-top:0}
+.fxrow input{border:1px solid var(--line);background:var(--fill);border-radius:10px;padding:8px;min-height:42px;font-size:16px;width:100%}
+.fxrow .x{border:0;background:none;color:var(--sub);font-size:22px;min-height:42px}
+.fxlab{display:grid;grid-template-columns:minmax(0,1fr) 64px minmax(0,110px) 40px;gap:6px;padding:8px 10px 0;font-size:12px;color:var(--sub)}
+.fact{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.rest{padding:28px 18px;text-align:center;color:var(--sub)}.rest b{display:block;color:var(--ink);font-size:18px;margin-bottom:4px}
 .donecap{border:0;background:none;color:var(--sub);font-size:14px;padding:12px 6px;min-height:44px}
 </style>
 <main id="main">
@@ -137,7 +157,7 @@ button{cursor:pointer}
 </div>
 
 <style>
-.bnav{position:fixed;left:0;right:0;bottom:0;z-index:5;display:grid;grid-template-columns:repeat(4,1fr);background:light-dark(rgba(255,255,255,.9),rgba(33,31,28,.92));backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-top:1px solid var(--line);padding:6px 6px calc(6px + env(safe-area-inset-bottom))}
+.bnav{position:fixed;left:0;right:0;bottom:0;z-index:5;display:grid;grid-template-columns:repeat(5,1fr);background:light-dark(rgba(255,255,255,.9),rgba(33,31,28,.92));backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-top:1px solid var(--line);padding:6px 6px calc(6px + env(safe-area-inset-bottom))}
 .bnav button{border:0;background:none;display:grid;justify-items:center;gap:2px;font-size:12px;color:var(--sub);min-height:52px;padding:4px 0;position:relative}
 .bnav svg{width:22px;height:22px}
 .bnav button[aria-current=true]{color:var(--red);font-weight:600}
@@ -272,6 +292,7 @@ const IC={
   today:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M8 3v4M16 3v4M4 10h16"/><path d="M9 15l2 2 4-4"/></svg>',
   tom:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M8 3v4M16 3v4M4 10h16M10 15h6M14 13l2 2-2 2"/></svg>',
   inbox:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 13l2.5-7h11L20 13v5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><path d="M4 13h4.5l1 2h5l1-2H20"/></svg>',
+  fit:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 6.5v11M17.5 6.5v11M3.5 9v6M20.5 9v6M6.5 12h11"/></svg>',
   week:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M6 19V11M10 19V7M14 19v-9M18 19V5"/></svg>'
 };
 
@@ -279,6 +300,7 @@ const IC={
 const DEMO=/[?&]demo\b/.test(location.search)||!/github\.io$/.test(location.hostname);
 let TODAY=ymd(new Date());
 let token=ls.get("d_tok",""),urlId=ls.get("d_url","");
+let extra=DEMO?[]:ls.get("d_extra",[]),fitDay=null,fitEdit=false;
 let tasks=DEMO?[]:ls.get("d_tasks",[]),queue=DEMO?[]:ls.get("d_q",[]);
 let view=ls.get("d_view","today"),catF="all",weekOff=0,showDone={};
 let reorder=false;
@@ -321,13 +343,13 @@ function counts(s,all){
 const inbox=()=>tasks.filter(t=>!t.date);
 
 /* ---------- sync ---------- */
-function persist(){if(!DEMO){ls.set("d_tasks",tasks);ls.set("d_q",queue)}}
+function persist(){if(!DEMO){ls.set("d_tasks",tasks);ls.set("d_extra",extra);ls.set("d_q",queue)}}
 function applyOp(arr,o){
   if(o.op==="put"){const i=arr.findIndex(x=>x.id===o.task.id);if(i<0)arr.push(o.task);else arr[i]=o.task}
   else if(o.op==="del"){const i=arr.findIndex(x=>x.id===o.id);if(i>=0)arr.splice(i,1)}
 }
-function commit(t,silent){t.upd=Date.now();const o={op:"put",task:JSON.parse(JSON.stringify(t))};applyOp(tasks,o);queue.push(o);persist();render();soon()}
-function removeTask(id){const o={op:"del",id,upd:Date.now()};applyOp(tasks,o);queue.push(o);persist();render();soon()}
+function commit(t,silent){t.upd=Date.now();const o={op:"put",task:JSON.parse(JSON.stringify(t))};applyOp(t.kind?extra:tasks,o);queue.push(o);persist();render();soon()}
+function removeTask(id){const o={op:"del",id,upd:Date.now()};applyOp(tasks,o);applyOp(extra,o);queue.push(o);persist();render();soon()}
 let soonT=0;function soon(){clearTimeout(soonT);soonT=setTimeout(sync,700)}
 let busy=false,again=false;
 const apiUrl=()=>"https://script.google.com/macros/s/"+encodeURIComponent(urlId)+"/exec";
@@ -346,9 +368,9 @@ async function sync(){
     const r=await call(sent);
     if(!r||!r.ok)throw new Error(r&&r.error||"bad");
     queue=queue.slice(sent.length);
-    const arr=Array.isArray(r.tasks)?r.tasks.filter(t=>t&&typeof t.id==="string").map(clean):[];
-    for(const o of queue)applyOp(arr,o);
-    tasks=arr;lastSync=Date.now();persist();
+    const raw=Array.isArray(r.tasks)?r.tasks.filter(t=>t&&typeof t.id==="string"):[];
+    for(const o of queue)applyOp(raw,o);
+    tasks=raw.filter(t=>!t.kind).map(clean);extra=raw.filter(t=>t.kind==="plan"||t.kind==="wlog");lastSync=Date.now();persist();
     setStatus("ok",queue.length?"กำลังซิงก์…":"ข้อมูลตรงกันทุกเครื่อง");
   }catch(e){
     if(String(e&&e.message)==="auth")setStatus("err","รหัสเชื่อมแอปไม่ถูกต้อง วางลิงก์ติดตั้งใหม่อีกครั้ง");
@@ -393,6 +415,36 @@ function resetOrder(s){
   dayItems(s).list.filter(t=>typeof t.ord==="number").forEach(t=>{const c=JSON.parse(JSON.stringify(t));delete c.ord;commit(c)});
   reorder=false;render();
 }
+/* ---------- exercise ---------- */
+let fitDraft=[];
+const plan=()=>extra.find(x=>x.id==="wplan")||{id:"wplan",kind:"plan",days:{}};
+const exOf=d=>{const a=((plan().days)||{})[d];return Array.isArray(a)?a.filter(e=>e&&typeof e.n==="string"&&typeof e.id==="string"):[]};
+const wlog=s=>extra.find(x=>x.id==="wlog-"+s)||{id:"wlog-"+s,kind:"wlog",date:s,done:{}};
+function fitStat(s){const ex=exOf(parse(s).getDay()),l=wlog(s).done||{};return{n:ex.length,k:ex.filter(e=>l[e.id]).length}}
+const monday=()=>{const d=parse(TODAY);d.setDate(d.getDate()-(d.getDay()+6)%7);return ymd(d)};
+const curFitDay=()=>fitDay==null?parse(TODAY).getDay():fitDay;
+const dateOfDow=w=>addDays(monday(),(w+6)%7);
+function fitWeek(){let x=0,y=0;for(let i=0;i<7;i++){const s=addDays(monday(),i),f=fitStat(s);if(f.n){y++;if(f.k===f.n)x++}}return{x,y}}
+function toggleEx(s,id){const l=JSON.parse(JSON.stringify(wlog(s)));l.done=l.done||{};if(l.done[id])delete l.done[id];else l.done[id]=true;commit(l)}
+function readFit(){document.querySelectorAll(".fxrow").forEach((r,i)=>{const e=fitDraft[i];if(!e)return;r.querySelectorAll("input[data-k]").forEach(inp=>e[inp.dataset.k]=inp.value)})}
+const SAMPLE={1:[["วอร์มอัพ","","5 นาที"],["สควอท","3","12 ครั้ง"],["วิดพื้น (เข่าแตะพื้นได้)","3","10 ครั้ง"],["แพลงก์","3","30 วินาที"],["ยืดเหยียด","","5 นาที"]],3:[["เดินเร็วหรือวิ่งเบาๆ","","20 นาที"],["ลันจ์","3","10 ครั้งต่อข้าง"],["สะพานสะโพก","3","12 ครั้ง"],["ยืดเหยียด","","5 นาที"]],5:[["วอร์มอัพ","","5 นาที"],["สควอท","3","12 ครั้ง"],["วิดพื้น","3","10 ครั้ง"],["ซูเปอร์แมน","3","12 ครั้ง"],["แพลงก์","3","30 วินาที"],["ยืดเหยียด","","5 นาที"]],6:[["เดินเร็ว","","30 นาที"]]};
+function useSample(){const days={};for(const k in SAMPLE)days[k]=SAMPLE[k].map(([n,s,r])=>({id:newId(),n,s,r}));const p=JSON.parse(JSON.stringify(plan()));p.days=days;commit(p);toast("ใส่ตารางตัวอย่างแล้ว แก้ได้ทุกวัน",null)}
+function fitView(){
+  const any=[0,1,2,3,4,5,6].some(d=>exOf(d).length);
+  if(!any&&!fitEdit)return `<div class="list"><div class="rest"><b>ยังไม่มีตารางออกกำลังกาย</b>เริ่มจากตารางตัวอย่างสำหรับมือใหม่ (จ. พ. ศ. และเดินเร็ววันเสาร์) แล้วค่อยแก้ให้เข้ากับตัวเอง หรือจะสร้างเองตั้งแต่แรกก็ได้<div class="fact" style="justify-content:center"><button class="btn red" data-fsample="1">ใช้ตารางตัวอย่าง</button><button class="btn" data-fedit="1">สร้างเอง</button></div></div></div>`;
+  const cd=curFitDay(),s=dateOfDow(cd);
+  const strip=[1,2,3,4,5,6,0].map(w=>{const ds=dateOfDow(w),f=fitStat(ds);const cls=f.n?(f.k===f.n?" full":f.k?" part":" has"):"";return `<button class="fd${cls}${ds===TODAY?" today":""}${w===cd?" sel":""}" data-fd="${w}" aria-label="${DOWL[w]}">${DOW[w]}.<b>${parse(ds).getDate()}</b><i></i></button>`}).join("");
+  let h=`<div class="fweek">${strip}</div><div class="fhead"><h2>${DOWL[cd]}${s===TODAY?" (วันนี้)":""}</h2>${fitEdit?"":`<button class="ordbtn" data-fedit="1">แก้ท่า</button>`}</div>`;
+  if(fitEdit){
+    h+=`<div class="list"><div class="fxlab"><span>ท่า</span><span>เซ็ต</span><span>ครั้ง / เวลา</span><span></span></div>${fitDraft.map((e,i)=>`<div class="fxrow"><input data-k="n" value="${esc(e.n)}" placeholder="เช่น สควอท" maxlength="80" aria-label="ชื่อท่า"><input data-k="s" value="${esc(e.s)}" inputmode="numeric" placeholder="-" maxlength="4" aria-label="จำนวนเซ็ต"><input data-k="r" value="${esc(e.r)}" placeholder="12 ครั้ง" maxlength="40" aria-label="จำนวนครั้งหรือเวลา"><button class="x" data-fdel="${i}" aria-label="ลบท่านี้">×</button></div>`).join("")}</div><div class="fact"><button class="btn" data-fadd="1">+ เพิ่มท่า</button><button class="btn" data-fcancel="1" style="margin-inline-start:auto">ยกเลิก</button><button class="btn red" data-fsave="1">บันทึก</button></div><div class="hint">ลบทุกท่าแล้วกดบันทึก ถ้าอยากให้วันนั้นเป็นวันพัก</div>`;
+    return h;
+  }
+  const ex=exOf(cd),l=wlog(s).done||{};
+  if(!ex.length)return h+`<div class="list"><div class="rest"><b>วันพัก</b>วันนี้ไม่มีท่าที่ต้องเล่น<div class="fact" style="justify-content:center"><button class="btn" data-fedit="1">เพิ่มท่า</button></div></div></div>`;
+  const k=ex.filter(e=>l[e.id]).length;
+  h+=`<div class="hint">${k===ex.length?"เล่นครบทุกท่าแล้ว":`เล่นไปแล้ว ${k} จาก ${ex.length} ท่า`}</div><div class="list">${ex.map(e=>{const d=!!l[e.id];const m=(e.s?e.s+" เซ็ต":"")+(e.s&&e.r?" × ":"")+(e.r||"");return `<div class="it fx${d?" done":""}"><button class="ck" data-fx="${esc(e.id)}" data-s="${s}" aria-label="${d?"ยกเลิกติ๊ก":"ติ๊กว่าเล่นแล้ว"}: ${esc(e.n)}">${IC.check}</button><div class="tx" style="cursor:default"><span class="t">${esc(e.n)}</span>${m?`<span class="meta">${esc(m)}</span>`:""}</div></div>`}).join("")}</div>`;
+  return h;
+}
 /* ---------- long-press drag ---------- */
 let pend=null,drag=null,noClick=false;
 function dragStart(it,list,y){
@@ -434,7 +486,7 @@ document.addEventListener("touchmove",e=>{if(drag)e.preventDefault()},{passive:f
 $("view").addEventListener("contextmenu",e=>{if(e.target.closest(".sortable"))e.preventDefault()});
 $("view").addEventListener("click",e=>{if(noClick){e.stopPropagation();e.preventDefault()}},true);
 /* ---------- views ---------- */
-const VIEWS=[["today","วันนี้","today"],["tom","พรุ่งนี้","tom"],["inbox","จดไว้ก่อน","inbox"],["week","สัปดาห์","week"]];
+const VIEWS=[["today","วันนี้","today"],["tom","พรุ่งนี้","tom"],["inbox","จดไว้ก่อน","inbox"],["fit","ออกกำลัง","fit"],["week","สัปดาห์","week"]];
 function viewDate(){return view==="today"?TODAY:view==="tom"?addDays(TODAY,1):view.startsWith("d:")?view.slice(2):null}
 function row(t,s,opts){
   const d=s?isDone(t,s):!!t.done,p=pri(t),c=CAT[t.cat||"other"]||CAT.other;
@@ -456,8 +508,9 @@ function row(t,s,opts){
 }
 function dayView(s){
   const {list,late}=dayItems(s);
+  const fsd=fitStat(s);let fc=fsd.n&&catF==="all"?`<button class="fitcard" data-view="fit" data-fd="${parse(s).getDay()}">${IC.fit}<span><b>ออกกำลังกาย ${fsd.n} ท่า</b><small>${fsd.k?`เล่นไปแล้ว ${fsd.k} จาก ${fsd.n} ท่า`:"กดเพื่อดูท่าที่ต้องเล่น"}</small></span><span class="wbar"><i style="width:${fsd.k/fsd.n*100}%"></i></span></button>`:"";
   const open=list.filter(t=>!isDone(t,s)).sort(cmp),done=list.filter(t=>isDone(t,s)).sort(cmp);
-  let h="";
+  let h=fc;
   if(late.length)h+=`<div class="grp late">ค้างจากวันก่อน · ${late.length}</div><div class="list">${late.sort(cmp).map(t=>row(t,s,{late:true})).join("")}</div>`;
   const hasOrd=open.some(t=>typeof t.ord==="number");
   if(open.length){
@@ -492,7 +545,7 @@ function weekView(){
     (later.length?`<div class="grp">นัดล่วงหน้า · ${later.length}</div><div class="list">${later.map(t=>row(t,t.date,{showDate:true})).join("")}</div>`:"");
 }
 function navHtml(cls){
-  const c={today:counts(TODAY).left,tom:counts(addDays(TODAY,1)).left,inbox:inbox().length};
+  const fs=fitStat(TODAY);const c={fit:fs.n-fs.k,today:counts(TODAY).left,tom:counts(addDays(TODAY,1)).left,inbox:inbox().length};
   return VIEWS.map(([k,n,ic])=>`<button data-view="${k}" aria-current="${view===k||(k==="week"&&view.startsWith("d:"))}">${IC[ic]}<span>${n}</span>${c[k]?`<b>${c[k]}</b>`:""}</button>`).join("");
 }
 function render(){
@@ -507,19 +560,29 @@ function render(){
   const vd=viewDate();let h="",title="",sub="",nav="";
   if(vd){title=view==="today"?"วันนี้":view==="tom"?"พรุ่งนี้":short(vd);sub=view.startsWith("d:")?DOWL[parse(vd).getDay()]:DOWL[parse(vd).getDay()]+" "+parse(vd).getDate()+" "+MON[parse(vd).getMonth()];h=dayView(vd);if(view.startsWith("d:"))nav=`<button class="ib" data-view="week" aria-label="กลับไปสัปดาห์">${IC.left}</button>`;$("qIn").placeholder=view==="today"?"วันนี้ต้องทำอะไร… หรือกดไมค์แล้วพูด":view==="tom"?"พรุ่งนี้ต้องทำอะไร…":"เพิ่มงาน "+short(vd)+"…"}
   else if(view==="inbox"){title="จดไว้ก่อน";sub="เรื่องที่นึกขึ้นได้ ยังไม่ระบุวัน";h=inboxView();$("qIn").placeholder="นึกอะไรได้ จดไว้ก่อน…"}
+  else if(view==="fit"){title="ออกกำลังกาย";const st=fitWeek();sub=st.y?`สัปดาห์นี้เล่นครบ ${st.x} จาก ${st.y} วัน`:"ตารางออกกำลังกายรายสัปดาห์";h=fitView()}
   else{const ws=weekStart();title=weekOff===0?"สัปดาห์นี้":weekOff===1?"สัปดาห์หน้า":weekOff===-1?"สัปดาห์ที่แล้ว":"สัปดาห์";sub=short(ws)+" – "+short(addDays(ws,6));h=weekView();nav=`<button class="ib" data-wk="-1" aria-label="สัปดาห์ก่อน">${IC.left}</button><button class="ib" data-wk="0">นี้</button><button class="ib" data-wk="1" aria-label="สัปดาห์ถัดไป">${IC.right}</button>`;$("qIn").placeholder="จดไว้ก่อน…"}
+  $("quick").hidden=$("cats").hidden=$("heard").hidden=$("fab").hidden=view==="fit";
   $("vTitle").textContent=title;$("vSub").textContent=sub;$("vNav").innerHTML=nav;$("view").innerHTML=h;
 }
-function setView(v){view=v;reorder=false;if(!v.startsWith("d:"))ls.set("d_view",v);render();window.scrollTo({top:0})}
+function setView(v){view=v;reorder=false;fitEdit=false;if(v!=="fit")fitDay=null;if(!v.startsWith("d:"))ls.set("d_view",v);render();window.scrollTo({top:0})}
 
 /* ---------- events ---------- */
 document.addEventListener("click",e=>{
   const b=e.target.closest("button");if(!b)return;
-  if(b.dataset.view){setView(b.dataset.view);return}
+  if(b.dataset.view){if(b.dataset.fd!=null)fitDay=+b.dataset.fd;setView(b.dataset.view);return}
   if(b.dataset.cat){catF=b.dataset.cat;render();return}
   if(b.dataset.wk!=null){weekOff=b.dataset.wk==="0"?0:weekOff+(+b.dataset.wk);render();return}
   if(b.dataset.day){setView(b.dataset.day===TODAY?"today":b.dataset.day===addDays(TODAY,1)?"tom":"d:"+b.dataset.day);return}
   if(b.dataset.ck){toggle(b.dataset.ck,b.dataset.s);return}
+  if(b.dataset.fd!=null){fitDay=+b.dataset.fd;fitEdit=false;render();return}
+  if(b.dataset.fx){toggleEx(b.dataset.s,b.dataset.fx);return}
+  if(b.dataset.fedit){fitEdit=true;fitDraft=exOf(curFitDay()).map(e=>({...e}));if(!fitDraft.length)fitDraft.push({id:newId(),n:"",s:"",r:""});render();return}
+  if(b.dataset.fadd){readFit();fitDraft.push({id:newId(),n:"",s:"",r:""});render();setTimeout(()=>{const a=document.querySelectorAll(".fxrow input[data-k=n]");a[a.length-1]&&a[a.length-1].focus()},30);return}
+  if(b.dataset.fdel!=null){readFit();fitDraft.splice(+b.dataset.fdel,1);render();return}
+  if(b.dataset.fsave){readFit();const p=JSON.parse(JSON.stringify(plan()));p.days=p.days||{};p.days[curFitDay()]=fitDraft.filter(e=>e.n.trim()).map(e=>({id:e.id,n:e.n.trim().slice(0,80),s:String(e.s||"").trim().slice(0,4),r:String(e.r||"").trim().slice(0,40)}));fitEdit=false;commit(p);return}
+  if(b.dataset.fcancel){fitEdit=false;render();return}
+  if(b.dataset.fsample){useSample();return}
   if(b.dataset.mv){moveTask(b.dataset.mv,+b.dataset.dir,viewDate());return}
   if(b.dataset.ordtoggle){reorder=!reorder;render();return}
   if(b.dataset.ordreset){resetOrder(viewDate());return}
