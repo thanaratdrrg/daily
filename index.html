@@ -403,7 +403,7 @@ function dragStart(it,list,y){
   try{navigator.vibrate&&navigator.vibrate(15)}catch(e){}
 }
 function dragMove(y){
-  const d=drag,h=d.tops[d.from].h,L=d.tops.length-1,dy=Math.max(d.tops[0].top-d.tops[d.from].top,Math.min(d.tops[L].top-d.tops[d.from].top,y-d.y0));
+  const d=drag,h=d.tops[d.from].h,L=d.tops.length-1,dy=Math.max(d.tops[0].top-d.tops[d.from].top-16,Math.min(d.tops[L].top+d.tops[L].h-h-d.tops[d.from].top+16,y-d.y0));
   d.it.style.transform=`translateY(${dy}px) scale(1.02)`;
   const c=d.tops[d.from].top+h/2+dy;let to=d.from;
   d.tops.forEach((r,i)=>{const mid=r.top+r.h/2;if(i<d.from&&c<mid)to=Math.min(to,i);if(i>d.from&&c>mid)to=Math.max(to,i)});
