@@ -110,6 +110,15 @@ button{cursor:pointer}
 .mini{flex:none;border:1px solid var(--line);background:var(--fill);border-radius:10px;padding:0 10px;min-height:36px;font-size:13px;white-space:nowrap}
 .empty{padding:34px 18px;text-align:center;color:var(--sub)}
 .empty b{display:block;color:var(--ink);font-size:18px;margin-bottom:4px}
+.ordbar{display:flex;align-items:center;gap:8px;margin:14px 2px 0;flex-wrap:wrap}
+.ordbar .sp{flex:1;font-size:14px;color:var(--sub);font-weight:600}
+.ordbtn{border:1px solid var(--line);background:var(--paper);border-radius:999px;padding:6px 14px;min-height:40px;font-size:14px;font-weight:500}
+.ordbtn.on{background:var(--red);border-color:var(--red);color:#fff}
+.num{flex:none;display:inline-grid;place-items:center;min-width:24px;height:24px;border-radius:8px;background:var(--fill);border:1px solid var(--line);font-size:13px;font-weight:700;margin-inline-end:8px;vertical-align:1px}
+.ud{flex:none;display:flex;gap:4px}
+.ud button{border:1px solid var(--line);background:var(--fill);border-radius:10px;min-width:44px;min-height:44px;display:grid;place-items:center}
+.ud button:disabled{opacity:.3}
+.ud svg{width:18px;height:18px}
 .donecap{border:0;background:none;color:var(--sub);font-size:14px;padding:12px 6px;min-height:44px}
 </style>
 <main id="main">
@@ -266,6 +275,7 @@ let TODAY=ymd(new Date());
 let token=ls.get("d_tok",""),urlId=ls.get("d_url","");
 let tasks=DEMO?[]:ls.get("d_tasks",[]),queue=DEMO?[]:ls.get("d_q",[]);
 let view=ls.get("d_view","today"),catF="all",weekOff=0,showDone={};
+let reorder=false;
 let st={s:"",t:""},lastSync=0,editId=null,draft=null,undoFn=null;
 
 /* read install link from the address (#k=..&u=..) */
@@ -291,6 +301,7 @@ function repText(t){
   return "";
 }
 const cmp=(a,b)=>pri(a)-pri(b)||((a.time||"99:99")<(b.time||"99:99")?-1:(a.time||"99:99")>(b.time||"99:99")?1:(a.created||0)-(b.created||0));
+const cmpOrd=(a,b)=>((typeof a.ord==="number"?a.ord:1e9)-(typeof b.ord==="number"?b.ord:1e9))||cmp(a,b);
 const catOk=t=>catF==="all"||(t.cat||"other")===catF;
 function dayItems(s){
   const list=tasks.filter(t=>occurs(t,s)&&catOk(t));
@@ -366,6 +377,16 @@ let toastT=0;
 function toast(msg,undo){$("toastT").textContent=msg;undoFn=undo;$("toastU").hidden=!undo;$("toast").hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>$("toast").hidden=true,4500)}
 $("toastU").addEventListener("click",()=>{if(undoFn)undoFn();undoFn=null;$("toast").hidden=true});
 
+function moveTask(id,dir,s){
+  const open=dayItems(s).list.filter(t=>!isDone(t,s)).sort(cmpOrd);
+  const i=open.findIndex(t=>t.id===id),j=i+dir;if(i<0||j<0||j>=open.length)return;
+  [open[i],open[j]]=[open[j],open[i]];
+  open.forEach((t,k)=>{if(t.ord!==k*10){const c=JSON.parse(JSON.stringify(t));c.ord=k*10;commit(c)}});
+}
+function resetOrder(s){
+  dayItems(s).list.filter(t=>typeof t.ord==="number").forEach(t=>{const c=JSON.parse(JSON.stringify(t));delete c.ord;commit(c)});
+  reorder=false;render();
+}
 /* ---------- views ---------- */
 const VIEWS=[["today","วันนี้","today"],["tom","พรุ่งนี้","tom"],["inbox","จดไว้ก่อน","inbox"],["week","สัปดาห์","week"]];
 function viewDate(){return view==="today"?TODAY:view==="tom"?addDays(TODAY,1):view.startsWith("d:")?view.slice(2):null}
@@ -381,17 +402,23 @@ function row(t,s,opts){
   if(subs.length)m.push(`<span>${IC.subs}${sd}/${subs.length}</span>`);
   if(t.note)m.push(`<span>${IC.note}โน้ต</span>`);
   let right=t.time?`<span class="tm">${esc(t.time)}</span>`:"";
-  if(opts.inbox)right+=`<button class="mini" data-sch="${esc(t.id)}" data-d="0">วันนี้</button><button class="mini" data-sch="${esc(t.id)}" data-d="1">พรุ่งนี้</button>`;
+  if(opts.ud)right+=`<span class="ud"><button data-mv="${esc(t.id)}" data-dir="-1" aria-label="เลื่อนขึ้น: ${esc(t.title)}"${opts.first?" disabled":""}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 15l6-6 6 6"/></svg></button><button data-mv="${esc(t.id)}" data-dir="1" aria-label="เลื่อนลง: ${esc(t.title)}"${opts.last?" disabled":""}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button></span>`;
+  else if(opts.inbox)right+=`<button class="mini" data-sch="${esc(t.id)}" data-d="0">วันนี้</button><button class="mini" data-sch="${esc(t.id)}" data-d="1">พรุ่งนี้</button>`;
   else if(!d&&rep(t)==="none"&&s)right+=`<button class="mv" data-post="${esc(t.id)}" aria-label="เลื่อนไปวันถัดไป: ${esc(t.title)}" title="เลื่อนไปวันถัดไป">${IC.next}</button>`;
   const ck=opts.inbox||opts.noCk?"":`<button class="ck" data-ck="${esc(t.id)}" data-s="${esc(s)}" aria-label="${d?"ยกเลิกติ๊ก":"ติ๊กว่าเสร็จ"}: ${esc(t.title)}">${IC.check}</button>`;
-  return `<div class="it${d?" done":""} p${p}">${ck}<button class="tx" data-ed="${esc(t.id)}"><span class="t">${esc(t.title)}</span><span class="meta">${m.join("")}</span></button>${right}</div>`;
+  return `<div class="it${d?" done":""} p${p}">${ck}<button class="tx" data-ed="${esc(t.id)}"><span class="t">${opts.num?`<span class="num">${opts.num}</span>`:""}${esc(t.title)}</span><span class="meta">${m.join("")}</span></button>${right}</div>`;
 }
 function dayView(s){
   const {list,late}=dayItems(s);
   const open=list.filter(t=>!isDone(t,s)).sort(cmp),done=list.filter(t=>isDone(t,s)).sort(cmp);
   let h="";
   if(late.length)h+=`<div class="grp late">ค้างจากวันก่อน · ${late.length}</div><div class="list">${late.sort(cmp).map(t=>row(t,s,{late:true})).join("")}</div>`;
-  if(open.length){
+  const hasOrd=open.some(t=>typeof t.ord==="number");
+  if(open.length>1)h+=`<div class="ordbar"><span class="sp">${reorder?"กดลูกศรเพื่อเลื่อนงาน":hasOrd?"เรียงตามลำดับที่จัดไว้":"เรียงตามความสำคัญ"}</span>${reorder&&hasOrd?`<button class="ordbtn" data-ordreset="1">กลับไปเรียงตามความสำคัญ</button>`:""}<button class="ordbtn${reorder?" on":""}" data-ordtoggle="1">${reorder?"เสร็จ":"จัดลำดับ"}</button></div>`;
+  if(open.length&&(reorder||hasOrd)){
+    const a=open.slice().sort(cmpOrd);
+    h+=`<div class="list" style="margin-top:8px">${a.map((t,i)=>row(t,s,{num:i+1,ud:reorder,first:i===0,last:i===a.length-1})).join("")}</div>`;
+  }else if(open.length){
     const g=[[1,"ทำก่อน"],[2,"ปกติ"],[3,"ไว้ทีหลัง"]].map(([p,n])=>[n,open.filter(t=>pri(t)===p)]).filter(x=>x[1].length);
     h+=g.map(([n,a])=>`<div class="grp">${n} · ${a.length}</div><div class="list">${a.map(t=>row(t,s,{grouped:true})).join("")}</div>`).join("");
   }
@@ -437,7 +464,7 @@ function render(){
   else{const ws=weekStart();title=weekOff===0?"สัปดาห์นี้":weekOff===1?"สัปดาห์หน้า":weekOff===-1?"สัปดาห์ที่แล้ว":"สัปดาห์";sub=short(ws)+" – "+short(addDays(ws,6));h=weekView();nav=`<button class="ib" data-wk="-1" aria-label="สัปดาห์ก่อน">${IC.left}</button><button class="ib" data-wk="0">นี้</button><button class="ib" data-wk="1" aria-label="สัปดาห์ถัดไป">${IC.right}</button>`;$("qIn").placeholder="จดไว้ก่อน…"}
   $("vTitle").textContent=title;$("vSub").textContent=sub;$("vNav").innerHTML=nav;$("view").innerHTML=h;
 }
-function setView(v){view=v;if(!v.startsWith("d:"))ls.set("d_view",v);render();window.scrollTo({top:0})}
+function setView(v){view=v;reorder=false;if(!v.startsWith("d:"))ls.set("d_view",v);render();window.scrollTo({top:0})}
 
 /* ---------- events ---------- */
 document.addEventListener("click",e=>{
@@ -447,6 +474,9 @@ document.addEventListener("click",e=>{
   if(b.dataset.wk!=null){weekOff=b.dataset.wk==="0"?0:weekOff+(+b.dataset.wk);render();return}
   if(b.dataset.day){setView(b.dataset.day===TODAY?"today":b.dataset.day===addDays(TODAY,1)?"tom":"d:"+b.dataset.day);return}
   if(b.dataset.ck){toggle(b.dataset.ck,b.dataset.s);return}
+  if(b.dataset.mv){moveTask(b.dataset.mv,+b.dataset.dir,viewDate());return}
+  if(b.dataset.ordtoggle){reorder=!reorder;render();return}
+  if(b.dataset.ordreset){resetOrder(viewDate());return}
   if(b.dataset.post){postpone(b.dataset.post);return}
   if(b.dataset.sch){schedule(b.dataset.sch,addDays(TODAY,+b.dataset.d));return}
   if(b.dataset.showdone){showDone[b.dataset.showdone]=true;render();return}
